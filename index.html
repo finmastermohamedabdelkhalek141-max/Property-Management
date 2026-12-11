@@ -5383,6 +5383,11 @@ let liveOn=false;function live(){if(liveOn||typeof EventSource==='undefined')ret
  ['erp/head','erp/pend'].forEach(pth=>{const open=async()=>{let t;try{t=await tok()}catch(e){setTimeout(open,8000);return}
   const s=new EventSource(DB+'/'+pth+'.json?auth='+encodeURIComponent(t));let first=true;const fire=()=>{if(first){first=false;return}try{window.__pollNow&&window.__pollNow()}catch(e){}};
   s.addEventListener('put',fire);s.addEventListener('patch',fire);s.addEventListener('auth_revoked',()=>{s.close();setTimeout(open,500)});s.onerror=()=>{s.close();setTimeout(open,4000)}};open()})}
+/* ---- full reset: clear tenant inbox leftovers so ticket numbers restart too ---- */
+window.__fbReset=async function(){try{if(!id||role==='viewer')return;const paths=['erp/inbox/tickets','erp/inbox/rates','erp/pend/t','erp/pend/r'],patch={};
+ for(const pth of paths){const ks=Object.keys(await rt('GET',pth,undefined,1,'shallow=true')||{});ks.forEach(k=>{patch[pth+'/'+k]=null})}
+ const ks=Object.keys(patch);for(let i=0;i<ks.length;i+=40){const part={};ks.slice(i,i+40).forEach(k=>part[k]=null);await rt('PATCH','',part,1)}
+ Object.keys(lastPub).forEach(k=>delete lastPub[k])}catch(e){}};
 /* ---- login ---- */
 async function anon(){let r=null;try{const s=localStorage.getItem('perp_fbanon');if(s){rf=s;exp=0;id='x';await tok();uid=null}}catch(e){id=''}
  if(!id){r=await nat(AUTH+'/v1/accounts:signUp?key='+encodeURIComponent(KEY),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true})});const j=await r.json().catch(()=>({}));
@@ -5512,7 +5517,9 @@ const st=document.createElement('style');st.textContent=`
 const SPEC=[['col',['تحصيل','Collection'],x=>(x.no||'')+' · '+m(x.amt||0)],['exp',['مصروف','Expense'],x=>(x.no||'')+' · '+m(x.tot||0)],['con',['عقد','Contract'],x=>x.no||''],
  ['ten',['مستأجر','Tenant'],x=>(L=='ar'?x.nameAr:x.nameEn)||x.nameAr||x.code||''],['props',['عقار','Property'],x=>(L=='ar'?x.nameAr:x.nameEn)||x.nameAr||''],['units',['وحدة','Unit'],x=>x.code||x.no||''],
  ['sups',['مورد','Supplier'],x=>(L=='ar'?x.nameAr:x.nameEn)||x.nameAr||''],['je',['قيد يومية','Journal entry'],x=>(x.no||'')+' · '+((L=='ar'?x.da:x.de)||'').slice(0,50),x=>x.stype==0]];
+const _r0=rst;rst=function(){const had=(D.je&&D.je.length)||Object.keys(D.n||{}).length;_r0.apply(this,arguments);try{if(had&&D.n&&!Object.keys(D.n).length&&window.__fbReset)window.__fbReset()}catch(e){}};
 window.__diffNote=function(o,n){if(window.__kiosk||!o||!n)return;
+ if((o.je||[]).length>0&&!(n.je||[]).length&&!(n.col||[]).length&&!(n.exp||[]).length){const us=[...new Set((o.log||[]).slice(-1).map(e=>e.u).filter(Boolean))];window.popNote(b('تم مسح كل البيانات وإعادة الترقيم من البداية','All data was cleared and numbering restarted'),'warn',b('بواسطة مستخدم آخر','By another user'),8000);return}
  const nl=(n.log||[]).slice((o.log||[]).length),us=[...new Set(nl.map(e=>e.u).filter(Boolean))],who=us.length?us.join('، '):b('مستخدم آخر','Another user');
  const items=[];let chg=0;
  SPEC.forEach(([k,lab,fn,only])=>{const oa=o[k]||[],na=n[k]||[],om=new Map(oa.map(x=>[x.id,x]));
