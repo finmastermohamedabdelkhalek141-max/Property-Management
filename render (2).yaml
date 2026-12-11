@@ -1,0 +1,22 @@
+# Render Blueprint: New + > Blueprint > pick this repo. Persistent disk requires a paid instance type.
+services:
+  - type: web
+    name: property-erp
+    runtime: docker
+    plan: starter
+    healthCheckPath: /healthz
+    disk:
+      name: erp-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: DATA_DIR
+        value: /data
+      - key: TRUST_PROXY
+        value: "1"
+      - key: HSTS
+        value: "1"
+      - key: ADMIN_USER
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false   # you will be asked to type it in the Render dashboard

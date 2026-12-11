@@ -1,0 +1,14 @@
+{
+  "name": "property-erp",
+  "version": "1.0.0",
+  "description": "Bilingual (AR/EN) property management ERP with tenant service-request portal",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/smoke.js",
+    "adduser": "node server.js adduser"
+  },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED",
+  "private": true
+}
