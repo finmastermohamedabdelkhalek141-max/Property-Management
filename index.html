@@ -195,7 +195,7 @@ const $=s=>document.querySelector(s);
 const E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let D={props:[],units:[],ten:[],con:[],sch:[],col:[],exp:[],je:[],n:{}},L='ar',V='dash',S={p:null,c:null,rc:0,xh:{},xl:[],f:{},last:{}};
 try{const r=localStorage.getItem('perp');if(r)D=Object.assign(D,JSON.parse(r));L=localStorage.getItem('perpL')||'ar'}catch(e){}
-const save=()=>{try{if(window.ERP_API==null)localStorage.setItem('perp',JSON.stringify(D))}catch(e){}};
+const save=()=>{try{if(window.ERP_API==null)localStorage.setItem('perp',JSON.stringify(D));else if(window.__dirty)window.__dirty()}catch(e){}};
 const T={app:['نظام إدارة العقارات','Property ERP'],dash:['لوحة المؤشرات','Dashboard'],props:['العقارات','Properties'],tens:['المستأجرون','Tenants'],con:['العقود','Contracts'],col:['حركة الإيداعات','Deposits Movement'],exp:['حركة المصروفات','Expense Movement'],acr:['الاستحقاقات','Accruals'],je:['قيود اليومية','Journal Entries'],coa:['دليل الحسابات','Chart of Accounts'],gl:['دفتر الأستاذ العام','General Ledger'],tbal:['ميزان المراجعة','Trial Balance'],from:['من تاريخ','From'],to:['إلى تاريخ','To'],srch:['بحث','Search'],all:['الكل','All'],parent:['الحساب الأب','Parent account'],atype:['النوع','Type'],open:['الرصيد الافتتاحي','Opening balance'],jrn:['القيود والأرصدة','Journal & Trial Balance'],
 add:['إضافة','Add'],save:['حفظ','Save'],cancel:['إلغاء','Cancel'],del:['حذف','Delete'],edit:['تعديل','Edit'],sample:['بيانات تجريبية','Sample data'],reset:['مسح الكل','Reset all'],lang:['English','العربية'],
 code:['الرمز','Code'],name:['الاسم','Name'],nameAr:['الاسم بالعربية','Name (Arabic)'],nameEn:['الاسم بالإنجليزية','Name (English)'],addrAr:['العنوان بالعربية','Address (Arabic)'],addrEn:['العنوان بالإنجليزية','Address (English)'],owner:['المالك','Owner'],notes:['ملاحظات','Notes'],
@@ -5378,12 +5378,17 @@ async function tok(){if(!id)throw E('not signed in',401);
 async function rt(method,path,body,auth,q){const u=DB+'/'+(path?path+'.json':'.json')+'?'+(auth?'auth='+encodeURIComponent(await tok())+'&':'')+(q||'');
  const r=await nat(u,{method,body:body===undefined||body===null?undefined:JSON.stringify(body)});let j=null;try{j=await r.json()}catch(e){}
  if(!r.ok)throw E((j&&j.error)||('HTTP '+r.status),r.status);return j}
+/* ---- live updates: database streams tell every open browser the moment something is saved ---- */
+let liveOn=false;function live(){if(liveOn||typeof EventSource==='undefined')return;liveOn=true;window.__fbLive=1;
+ ['erp/head','erp/pend'].forEach(pth=>{const open=async()=>{let t;try{t=await tok()}catch(e){setTimeout(open,8000);return}
+  const s=new EventSource(DB+'/'+pth+'.json?auth='+encodeURIComponent(t));let first=true;const fire=()=>{if(first){first=false;return}try{window.__pollNow&&window.__pollNow()}catch(e){}};
+  s.addEventListener('put',fire);s.addEventListener('patch',fire);s.addEventListener('auth_revoked',()=>{s.close();setTimeout(open,500)});s.onerror=()=>{s.close();setTimeout(open,4000)}};open()})}
 /* ---- login ---- */
 async function anon(){let r=null;try{const s=localStorage.getItem('perp_fbanon');if(s){rf=s;exp=0;id='x';await tok();uid=null}}catch(e){id=''}
  if(!id){r=await nat(AUTH+'/v1/accounts:signUp?key='+encodeURIComponent(KEY),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true})});const j=await r.json().catch(()=>({}));
   if(!r.ok){const m=(j.error&&j.error.message)||'';return bad(/ADMIN_ONLY/.test(m)?'الدخول التلقائي مقفول: افتح Firebase ← Authentication ← Settings ← User actions وفعّل Enable create (sign-up) ثم Save':/OPERATION_NOT_ALLOWED/.test(m)?'فعّل Anonymous: Firebase ← Authentication ← Sign-in method ← Anonymous ← Enable ← Save':/API_KEY|KEY_INVALID/.test(m)?'مفتاح Firebase (apiKey) غير صحيح: افتح ⚙ Firebase بالأسفل والصق firebaseConfig':'تعذّر الدخول التلقائي ('+(m||'network')+')',400)}
   id=j.idToken;rf=j.refreshToken;exp=Date.now()+(+j.expiresIn)*1000;uid=j.localId;try{localStorage.setItem('perp_fbanon',rf)}catch(e){}}
- role='admin';return J({token:'fb',role,user:'Admin'})}
+ role='admin';live();return J({token:'fb',role,user:'Admin'})}
 async function login(b){if(b.anon)return anon();const u=String(b.user||'').trim(),em=u.indexOf('@')>0?u:u+'@erp.local';
  const r=await nat(AUTH+'/v1/accounts:signInWithPassword?key='+encodeURIComponent(KEY),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,password:String(b.password||''),returnSecureToken:true})});const j=await r.json().catch(()=>({}));
  if(!r.ok){const m=(j.error&&j.error.message)||'';
@@ -5393,10 +5398,10 @@ async function login(b){if(b.anon)return anon();const u=String(b.user||'').trim(
   return bad('اسم المستخدم أو كلمة المرور غير صحيحة / Wrong user or password',401)}
  id=j.idToken;rf=j.refreshToken;exp=Date.now()+(+j.expiresIn)*1000;uid=j.localId;role='admin';
  try{const x=await rt('GET','erp/roles/'+uid,undefined,1);if(x==='viewer')role='viewer'}catch(e){}
- return J({token:'fb',role,user:u.split('@')[0]})}
+ live();return J({token:'fb',role,user:u.split('@')[0]})}
 /* ---- state (versioned snapshots; head is advanced atomically by a database rule) ---- */
 const head=()=>rt('GET','erp/head',undefined,1);
-async function pend(){const[a,b]=await Promise.all([rt('GET','erp/pend/t',undefined,1,'shallow=true'),rt('GET','erp/pend/r',undefined,1,'shallow=true')]);return{t:Object.keys(a||{}).sort(),r:Object.keys(b||{}).sort()}}
+let lastPend={t:[],r:[]};async function pend(){const[a,b]=await Promise.all([rt('GET','erp/pend/t',undefined,1,'shallow=true'),rt('GET','erp/pend/r',undefined,1,'shallow=true')]);return lastPend={t:Object.keys(a||{}).sort(),r:Object.keys(b||{}).sort()}}
 const revOf=(h,p)=>(h?h.v:0)+':'+p.t.join(',')+'|'+p.r.join(',');
 async function snap(h){if(!h)return null;const s=await rt('GET','erp/snap/'+h.v+'_'+h.id,undefined,1);if(!s)throw E('snapshot missing',500);
  const c=s.c||{},ks=Array.isArray(c)?c.map((_,i)=>i):Object.keys(c).sort((a,b)=>a-b);return JSON.parse(ks.map(k=>c[k]).join(''))}
@@ -5431,7 +5436,7 @@ async function putState(b){const h=await head(),cur=h?h.v:0;if(+b.version!==cur)
  const str=JSON.stringify(b.data),ch={};for(let i=0,n=0;i<str.length;i+=900000,n++)ch[n]=str.slice(i,i+900000);
  const nid=Math.random().toString(36).slice(2,10),key=(cur+1)+'_'+nid;await rt('PUT','erp/snap/'+key,{n:Object.keys(ch).length,c:ch},1);
  try{await rt('PUT','erp/head',{v:cur+1,id:nid},1)}catch(e){if(e.code===401||e.code===403){rt('DELETE','erp/snap/'+key,undefined,1).catch(()=>{});return bad('version conflict',409)}throw e}
- after(b.data,cur+1).catch(()=>{});return J({version:cur+1})}
+ after(b.data,cur+1).catch(()=>{});return J({version:cur+1,rev:revOf({v:cur+1},lastPend)})}
 async function after(d,v){try{const ks=Object.keys(await rt('GET','erp/snap',undefined,1,'shallow=true')||{});await Promise.all(ks.filter(k=>+k.split('_')[0]<v-4).map(k=>rt('DELETE','erp/snap/'+k,undefined,1)))}catch(e){}
  if(role==='viewer')return;
  /* tenant items now inside the saved data: tombstone them (keeps their numbers reserved) and clear the pending flags */
@@ -5501,6 +5506,25 @@ const st=document.createElement('style');st.textContent=`
 @media print{.crdw{display:none!important}}`;document.head.appendChild(st);
 })();
 
+
+/* ===== Live activity notifications: when another user adds/changes/deletes something, everyone else is told ===== */
+(function(){
+const SPEC=[['col',['تحصيل','Collection'],x=>(x.no||'')+' · '+m(x.amt||0)],['exp',['مصروف','Expense'],x=>(x.no||'')+' · '+m(x.tot||0)],['con',['عقد','Contract'],x=>x.no||''],
+ ['ten',['مستأجر','Tenant'],x=>(L=='ar'?x.nameAr:x.nameEn)||x.nameAr||x.code||''],['props',['عقار','Property'],x=>(L=='ar'?x.nameAr:x.nameEn)||x.nameAr||''],['units',['وحدة','Unit'],x=>x.code||x.no||''],
+ ['sups',['مورد','Supplier'],x=>(L=='ar'?x.nameAr:x.nameEn)||x.nameAr||''],['je',['قيد يومية','Journal entry'],x=>(x.no||'')+' · '+((L=='ar'?x.da:x.de)||'').slice(0,50),x=>x.stype==0]];
+window.__diffNote=function(o,n){if(window.__kiosk||!o||!n)return;
+ const nl=(n.log||[]).slice((o.log||[]).length),us=[...new Set(nl.map(e=>e.u).filter(Boolean))],who=us.length?us.join('، '):b('مستخدم آخر','Another user');
+ const items=[];let chg=0;
+ SPEC.forEach(([k,lab,fn,only])=>{const oa=o[k]||[],na=n[k]||[],om=new Map(oa.map(x=>[x.id,x]));
+  na.forEach(x=>{const p=om.get(x.id);if(!p){if(!x.del&&(!only||only(x)))items.push(['ok',b('إضافة '+lab[0],'New '+lab[1].toLowerCase()),fn(x)])}
+   else if(x.del&&!p.del)items.push(['warn',b('حذف '+lab[0],'Deleted '+lab[1].toLowerCase()),fn(x)]);else if(JSON.stringify(p)!==JSON.stringify(x))chg++})});
+ if(chg&&!items.length)items.push(['info',b('تعديل بيانات','Data updated'),chg+' '+b('سجل','record(s)')]);
+ if(!items.length)return;
+ const ttl=b('بواسطة ','By ')+who;
+ if(items.length>3){window.popNote(b('تمت '+items.length+' عملية جديدة',items.length+' new changes'),'info',ttl,6000);return}
+ items.forEach((it,i)=>setTimeout(()=>window.popNote(it[1]+': '+it[2],it[0],ttl,6500),i*450))};
+})();
+
 </script><script>
 /* ===== external server sync ===== */
 (()=>{const API=window.ERP_API;if(API==null)return;
@@ -5514,13 +5538,13 @@ if(window.__fb){const dt=bx.querySelector('#fbcfg');dt.style.display='block';bx.
 const call=async(p,method,data)=>{const r=await fetch(API+p,{method:method||'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:data&&JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Object.assign(Error(j.error),{code:r.status});return j};
 async function pull(){const s=await call('/api/state');ver=s.version;rev=s.rev;if(s.data){D=s.data;last=JSON.stringify(D)}else last='';go()}
 async function push(){if(busy||!tk||role=='viewer')return;const now=JSON.stringify(D);if(now==last)return;busy=true;
- try{ver=(await call('/api/state','PUT',{version:ver,data:JSON.parse(now)})).version;last=now}
+ try{const pr=await call('/api/state','PUT',{version:ver,data:JSON.parse(now)});ver=pr.version;if(pr.rev)rev=pr.rev;last=now}
  catch(e){if(e.code==409){await pull();toast('عدّل مستخدم آخر البيانات؛ أعد إدخال آخر تغيير')}else if(e.code==401){tk='';bx.style.display='flex'}else toast('لم يتم الحفظ على السيرفر: '+e.message)}
  busy=false}
 async function poll(){if(busy||pulling||!tk||JSON.stringify(D)!=last)return;pulling=true;
- try{const s=await call('/api/state?since='+encodeURIComponent(rev));if(!s.same&&JSON.stringify(D)==last){const before=window.__srNos?window.__srNos():[];ver=s.version;rev=s.rev;if(s.data&&JSON.stringify(s.data)!=last){D=s.data;last=JSON.stringify(D);go();try{window.__srFire&&window.__srFire(before)}catch(e){}}}}catch(e){if(e.code==401){tk='';bx.style.display='flex'}}
+ try{const s=await call('/api/state?since='+encodeURIComponent(rev));if(!s.same&&JSON.stringify(D)==last){const before=window.__srNos?window.__srNos():[];ver=s.version;rev=s.rev;if(s.data&&JSON.stringify(s.data)!=last){const old=D;D=s.data;last=JSON.stringify(D);go();try{window.__srFire&&window.__srFire(before)}catch(e){}try{window.__diffNote&&window.__diffNote(old,D)}catch(e){}}}}catch(e){if(e.code==401){tk='';bx.style.display='flex'}}
  pulling=false}
-setInterval(push,1500);setInterval(poll,5000);
+let dt=0;window.__dirty=()=>{clearTimeout(dt);dt=setTimeout(push,250)};window.__pollNow=poll;setInterval(push,1500);setInterval(poll,window.__fbLive?15000:5000);
 addEventListener('beforeunload',e=>{if(tk&&role!='viewer'&&JSON.stringify(D)!=last)e.preventDefault()});
 if(window.__fb){bx.style.display='none';(async()=>{try{const r=await call('/api/login','POST',{anon:1});tk=r.token;role=r.role;window.ERP_USER=r.user;if(!ver&&!last)await pull();else go()}catch(e){bx.style.display='flex';['#lu','#lp','#lb'].forEach(s=>{bx.querySelector(s).style.display='none'});bx.querySelector('#le').textContent=e.message||'';const rb=document.createElement('button');rb.className='b';rb.textContent='إعادة المحاولة / Retry';rb.onclick=()=>location.reload();bx.insertBefore(rb,bx.querySelector('#fbcfg'));bx.querySelector('#fbcfg').open=false}})()}
 bx.querySelector('#lb').onclick=async()=>{try{const r=await call('/api/login','POST',{user:bx.querySelector('#lu').value,password:bx.querySelector('#lp').value});tk=r.token;role=r.role;window.ERP_USER=r.user;
