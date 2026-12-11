@@ -5381,7 +5381,7 @@ async function rt(method,path,body,auth,q){const u=DB+'/'+(path?path+'.json':'.j
 /* ---- login ---- */
 async function anon(){let r=null;try{const s=localStorage.getItem('perp_fbanon');if(s){rf=s;exp=0;id='x';await tok();uid=null}}catch(e){id=''}
  if(!id){r=await nat(AUTH+'/v1/accounts:signUp?key='+encodeURIComponent(KEY),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true})});const j=await r.json().catch(()=>({}));
-  if(!r.ok){const m=(j.error&&j.error.message)||'';return bad(/OPERATION_NOT_ALLOWED|ADMIN_ONLY/.test(m)?'فعّل Anonymous في Firebase Authentication':'تعذّر الدخول التلقائي',400)}
+  if(!r.ok){const m=(j.error&&j.error.message)||'';return bad(/ADMIN_ONLY/.test(m)?'الدخول التلقائي مقفول: افتح Firebase ← Authentication ← Settings ← User actions وفعّل Enable create (sign-up) ثم Save':/OPERATION_NOT_ALLOWED/.test(m)?'فعّل Anonymous: Firebase ← Authentication ← Sign-in method ← Anonymous ← Enable ← Save':/API_KEY|KEY_INVALID/.test(m)?'مفتاح Firebase (apiKey) غير صحيح: افتح ⚙ Firebase بالأسفل والصق firebaseConfig':'تعذّر الدخول التلقائي ('+(m||'network')+')',400)}
   id=j.idToken;rf=j.refreshToken;exp=Date.now()+(+j.expiresIn)*1000;uid=j.localId;try{localStorage.setItem('perp_fbanon',rf)}catch(e){}}
  role='admin';return J({token:'fb',role,user:'Admin'})}
 async function login(b){if(b.anon)return anon();const u=String(b.user||'').trim(),em=u.indexOf('@')>0?u:u+'@erp.local';
@@ -5522,7 +5522,7 @@ async function poll(){if(busy||pulling||!tk||JSON.stringify(D)!=last)return;pull
  pulling=false}
 setInterval(push,1500);setInterval(poll,5000);
 addEventListener('beforeunload',e=>{if(tk&&role!='viewer'&&JSON.stringify(D)!=last)e.preventDefault()});
-if(window.__fb){bx.style.display='none';(async()=>{try{const r=await call('/api/login','POST',{anon:1});tk=r.token;role=r.role;window.ERP_USER=r.user;if(!ver&&!last)await pull();else go()}catch(e){bx.style.display='flex'}})()}
+if(window.__fb){bx.style.display='none';(async()=>{try{const r=await call('/api/login','POST',{anon:1});tk=r.token;role=r.role;window.ERP_USER=r.user;if(!ver&&!last)await pull();else go()}catch(e){bx.style.display='flex';['#lu','#lp','#lb'].forEach(s=>{bx.querySelector(s).style.display='none'});bx.querySelector('#le').textContent=e.message||'';const rb=document.createElement('button');rb.className='b';rb.textContent='إعادة المحاولة / Retry';rb.onclick=()=>location.reload();bx.insertBefore(rb,bx.querySelector('#fbcfg'));bx.querySelector('#fbcfg').open=false}})()}
 bx.querySelector('#lb').onclick=async()=>{try{const r=await call('/api/login','POST',{user:bx.querySelector('#lu').value,password:bx.querySelector('#lp').value});tk=r.token;role=r.role;window.ERP_USER=r.user;
  /* after an expired session keep unsaved work: push() detects conflicts */ if(!ver&&!last)await pull();else go();bx.style.display='none'}catch(e){bx.querySelector('#le').textContent=e.message}};
 })();
