@@ -1592,6 +1592,7 @@ function doLogin(lg,pw){if(Date.now()<until)return b('محاولات كثيرة�
  const u=users().find(x=>String(x.login).toLowerCase()==String(lg).trim().toLowerCase());
  if(!u||!u.on||HP(String(pw),u.salt)!==u.ph){fails++;aud2('login-failed',lg);if(fails>=5){until=Date.now()+30000;fails=0}save();return b('اسم الدخول أو كلمة المرور غير صحيحة','Incorrect username or password')}
  fails=0;ssS(u.id);window.ERP_USER=u.name;u.ll=new Date().toISOString();aud2('login',u.login);save();const el=login();if(el)el.remove();go();return ''}
+window.__userLogin=function(lg,pw){try{return hasU()&&doLogin(lg,pw)===''}catch(e){return false}};window.__hasUsers=function(){try{return hasU()}catch(e){return false}};
 window.logout=()=>{aud2('logout',me()&&me().login);ssS(null);window.ERP_USER='';go()};
 let act=Date.now();['click','keydown','mousemove','touchstart'].forEach(e=>addEventListener(e,()=>act=Date.now(),{passive:true}));
 setInterval(()=>{if(hasU()&&me()&&Date.now()-act>30*60*1000){aud2('auto-logout',me().login);ssS(null);window.ERP_USER='';go()}},30000);
@@ -5937,8 +5938,19 @@ function show(){if(document.getElementById('gate'))return;const g=document.creat
  g.querySelector('#gtl').onclick=()=>{try{L=L==='en'?'ar':'en';try{localStorage.setItem('perpL',L)}catch(e){}}catch(e){}draw()};
  g.querySelector('#gte').onclick=()=>{p.type=p.type==='password'?'text':'password'};
  const AL={'ش':'a','ي':'d','ة':'m','ه':'i','ى':'n'},NZ=s=>String(s).replace(/[\u0660-\u0669]/g,d=>d.charCodeAt(0)-1632).replace(/[\u06f0-\u06f9]/g,d=>d.charCodeAt(0)-1776).replace(/[\u200b-\u200f\u202a-\u202e\ufeff\s]/g,'').normalize('NFKC');
- f.onsubmit=e=>{e.preventDefault();const uu=NZ(u.value).toLowerCase().replace(/[شيةهى]/g,c=>AL[c]),pp=NZ(p.value);if(H('perp-gate|'+uu+'|'+pp)===OK){try{(g.querySelector('#gtr').checked?localStorage:sessionStorage).setItem(KEY,OK)}catch(x){}g.style.transition='opacity .35s';g.style.opacity='0';document.documentElement.style.overflow='';setTimeout(()=>g.remove(),360);try{go()}catch(x){}try{sfx('ok')}catch(x){}}
-  else{er.textContent=T2('اسم المستخدم أو كلمة المرور غير صحيحة — تأكد أن لوحة المفاتيح إنجليزية','Incorrect username or password — check the keyboard language');f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake');p.value='';p.focus();try{sfx('err')}catch(x){}}};
+ const pass=()=>{try{(g.querySelector('#gtr').checked?localStorage:sessionStorage).setItem(KEY,OK)}catch(x){}g.style.transition='opacity .35s';g.style.opacity='0';document.documentElement.style.overflow='';setTimeout(()=>g.remove(),360);try{go()}catch(x){}try{sfx('ok')}catch(x){}};
+ const bad=()=>{er.textContent=T2('اسم المستخدم أو كلمة المرور غير صحيحة — تأكد أن لوحة المفاتيح إنجليزية','Incorrect username or password — check the keyboard language');f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake');p.value='';p.focus();try{sfx('err')}catch(x){}};
+ let busy=false;
+ f.onsubmit=e=>{e.preventDefault();if(busy)return;const rawU=String(u.value).trim(),rawP=String(p.value),uu=NZ(u.value).toLowerCase().replace(/[شيةهى]/g,c=>AL[c]),pp=NZ(p.value);
+  if(H('perp-gate|'+uu+'|'+pp)===OK){pass();return}
+  /* named users created in the Users & Permissions screen (data may still be loading: wait a few seconds) */
+  busy=true;er.textContent=T2('جارٍ التحقق…','Checking…');let n=0;
+  const tryU=()=>{let okU=false;try{okU=typeof window.__userLogin=='function'&&(window.__userLogin(rawU,rawP)||window.__userLogin(NZ(u.value),pp))}catch(x){}
+   if(okU){busy=false;er.textContent='';pass();return}
+   const has=typeof window.__hasUsers=='function'&&window.__hasUsers();
+   if(!has&&++n<16){setTimeout(tryU,400);return}
+   busy=false;bad()};
+  tryU()};
  setTimeout(()=>u.focus(),50)}
  draw()}
 function init(){if(!ok)show();
