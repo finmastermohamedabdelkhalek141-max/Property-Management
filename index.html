@@ -5816,14 +5816,17 @@ body:not(.ctlon) .top>button[onclick="sample()"],body:not(.ctlon) .top>button[on
 /* ===== Quick add-expense button under the logo ===== */
 (function(){
 
-window.usrGo=function(){let why='';if(typeof VIEWS.usr!='function'){why='VIEWS.usr missing'}else{V='usr';try{go()}catch(e){why=String(e&&e.message||e)}
+window.usrDiag=function(why){try{let o=document.getElementById('usrdg');if(o)o.remove();o=document.createElement('div');o.id='usrdg';o.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(8,12,24,.65);display:grid;place-items:center';
+ const info=[why,'V='+V,'VIEWS.usr='+typeof VIEWS.usr,'users='+((window.D&&D.users||[]).length),'ctl='+!!window.__ctlOn,'ua='+navigator.userAgent.slice(0,60)].join('\n');
+ o.innerHTML='<div style="background:#fff;color:#111;border-radius:16px;padding:22px;width:min(480px,92vw);direction:ltr;text-align:left;box-shadow:0 30px 80px #000a"><h3 style="margin:0 0 8px;direction:rtl;text-align:right">🔐 تعذّر فتح الصلاحيات — صوّر هذه الرسالة وابعتها</h3><pre style="white-space:pre-wrap;background:#f1f5f9;padding:12px;border-radius:10px;font-size:13px;user-select:all"></pre><button id="usrdgx" style="padding:8px 18px;border-radius:10px;border:0;background:#2563eb;color:#fff;font-weight:700;cursor:pointer">OK</button></div>';
+ o.querySelector('pre').textContent=info;document.body.appendChild(o);o.querySelector('#usrdgx').onclick=function(){o.remove()}}catch(x){alert(why)}};
+window.usrGo=function(){let why='';if(typeof VIEWS.usr!='function'){why='VIEWS.usr missing'}else{V='usr';try{go()}catch(e){why='go: '+String(e&&e.stack||e).slice(0,300)}
  const chk=function(){const h1=document.querySelector('header.top h1'),ok=h1&&h1.textContent.indexOf(t('usr'))>-1;if(ok){try{const bt=document.querySelector(".side button[onclick*=\"'usr'\"]");if(bt)bt.scrollIntoView({block:'center'})}catch(e){}return}
-  let html='';try{html=VIEWS.usr()}catch(e){why=why||String(e&&e.message||e)}
+  let html='';try{html=VIEWS.usr()}catch(e){why=why+' | view: '+String(e&&e.stack||e).slice(0,300)}
   const mn=document.querySelector('main');if(mn&&html){mn.innerHTML=html;try{h1&&(h1.textContent=t('usr'))}catch(e){}return}
-  if(!why)why='V='+V+' (blocked by permissions: '+(typeof cg=='function'?'cg(usr)='+cg('usr'):'')+')';
-  try{popNote(b('تعذّر فتح الصلاحيات: ','Cannot open permissions: ')+why,'err','🔐',9000)}catch(e){alert(why)}};
- setTimeout(chk,150);return}
- try{popNote(b('تعذّر فتح الصلاحيات: ','Cannot open permissions: ')+why,'err','🔐',9000)}catch(e){}};
+  window.usrDiag(why||'screen not rendered (main='+!!mn+', html='+(html||'').length+', h1='+(h1&&h1.textContent.trim())+')')};
+ setTimeout(chk,200);return}
+ window.usrDiag(why)};
 window.ctlAsk=function(){if(document.getElementById('ctlq'))return;const o=document.createElement('div');o.id='ctlq';
  o.innerHTML='<div class="ctlqb"><h3>🔐 '+b('شاشة الصلاحيات','Permissions screen')+'</h3><p>'+b('أدخل الرمز للدخول','Enter the code to continue')+'</p><input type="password" inputmode="numeric" autocomplete="off" id="ctlqi" placeholder="••••••"><div class="ctlqe"></div><div class="ctlqa"><button type="button" class="b" id="ctlqok">'+b('دخول','Enter')+'</button><button type="button" class="b s" id="ctlqno">'+b('إلغاء','Cancel')+'</button></div></div>';
  document.body.appendChild(o);const i=o.querySelector('#ctlqi');i.focus();const cl=()=>o.remove();
