@@ -1,0 +1,252 @@
+/**
+ * Property ERP — Automatic tenant notices (Google Apps Script)
+ * ------------------------------------------------------------
+ * Runs on Google's servers (free) — works even when the app is closed.
+ *  1) Collection reminders by Gmail + WhatsApp, bilingual (AR/EN), accounting style:
+ *     notice 1 = 7 days before due, notice 2 = 4 days before, notice 3 = 1 day before (days are configurable).
+ *  2) Automatic message to the tenant for every service request (received + every status change).
+ * Setup steps are in the guide file. Secrets live in Script Properties, never inside this code.
+ */
+var CFG = {
+  DB: 'https://property-management-54a62-default-rtdb.europe-west1.firebasedatabase.app',
+  KEY: 'AIzaSyCAO9Au_na29ARFnl1XmKK13OB4L6MUvb4',      // Firebase web apiKey (override with Script Property FB_KEY)
+  AUTH_HOST: 'https://identitytoolkit.googleapis.com',
+  TOKEN_HOST: 'https://securetoken.googleapis.com',
+  TZ: 'Asia/Muscat',
+  COUNTRY: '968',
+  CUR: 'OMR',
+  DAYS: [7, 4, 1],
+  ACT: [1, 6, 7, 8]                                    // active contract statuses (same as the app)
+};
+var CAT = {elec:['كهرباء','Electrical',24],plum:['سباكة','Plumbing',24],ac:['تكييف','Air conditioning',24],carp:['نجارة','Carpentry',72],paint:['دهان','Painting',96],lock:['أقفال ومفاتيح','Locks & keys',24],clean:['نظافة','Cleaning',24],pest:['مكافحة حشرات','Pest control',48],lift:['المصعد','Lift',12],sec:['أمن وحراسة','Security',12],park:['مواقف السيارات','Parking',48],noise:['شكوى إزعاج','Noise complaint',48],move:['انتقال / دخول وخروج','Move in / out',72],gen:['طلب آخر','Other request',72]};
+var PR = [['يمكن الانتظار','Can wait',2],['عادي','Normal',1],['عاجل','Urgent',.5],['طارئ — خطر','Emergency',.25]];
+var STL = [['جديد','New'],['تم الاستلام','Acknowledged'],['قيد التنفيذ','In progress'],['معلّق / بانتظار','On hold'],['تم الحل','Resolved'],['مغلق','Closed'],['مرفوض','Rejected']];
+
+/* ---------------- helpers ---------------- */
+function props_() { return PropertiesService.getScriptProperties(); }
+function prop_(k, d) { var v = props_().getProperty(k); return v == null || v === '' ? d : v; }
+function cfg_(k) { return prop_(k, CFG[k.replace(/^FB_/, '')]); }
+function http_(url, opt) { opt = opt || {}; opt.muteHttpExceptions = true; var r = UrlFetchApp.fetch(url, opt), c = r.getResponseCode(), t = r.getContentText(), j = null; try { j = JSON.parse(t); } catch (e) {} return { code: c, json: j, text: t }; }
+function waNum_(ph) { var d = String(ph || '').replace(/\D/g, ''); if (d.length === 8) d = prop_('COUNTRY', CFG.COUNTRY) + d; return d; }
+function todayStr_() { return Utilities.formatDate(new Date(), CFG.TZ, 'yyyy-MM-dd'); }
+function fmtTs_(ms) { return Utilities.formatDate(new Date(ms), CFG.TZ, 'yyyy-MM-dd HH:mm'); }
+function dnum_(s, today) { return Math.round((Date.parse(s + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 864e5); }
+function daysCfg_() { var v = prop_('DAYS', ''); var a = v ? v.split(',').map(Number).filter(function (x) { return x > 0; }) : CFG.DAYS; return a.sort(function (x, y) { return y - x; }).slice(0, 3); }
+function stageOf_(days) { var ds = daysCfg_(); for (var i = 0; i < ds.length; i++) { var hi = ds[i], lo = ds[i + 1] || 0; if (days <= hi && days > lo) return i + 1; } return 0; }
+
+/* ---------------- Firebase (REST, anonymous sign-in) ---------------- */
+var TOKEN_ = '';
+function token_() {
+  if (TOKEN_) return TOKEN_;
+  var rt = props_().getProperty('FB_REFRESH'), key = cfg_('FB_KEY');
+  if (rt) {
+    var r = http_(prop_('TOKEN_HOST', CFG.TOKEN_HOST) + '/v1/token?key=' + encodeURIComponent(key), { method: 'post', contentType: 'application/x-www-form-urlencoded', payload: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(rt) });
+    if (r.code === 200 && r.json && r.json.id_token) { TOKEN_ = r.json.id_token; return TOKEN_; }
+  }
+  var s = http_(prop_('AUTH_HOST', CFG.AUTH_HOST) + '/v1/accounts:signUp?key=' + encodeURIComponent(key), { method: 'post', contentType: 'application/json', payload: JSON.stringify({ returnSecureToken: true }) });
+  if (s.code !== 200 || !s.json || !s.json.idToken) throw new Error('Firebase sign-in failed: ' + s.text);
+  props_().setProperty('FB_REFRESH', s.json.refreshToken); TOKEN_ = s.json.idToken; return TOKEN_;
+}
+function rt_(path) {
+  var r = http_(cfg_('FB_DB') + '/' + path + '.json?auth=' + encodeURIComponent(token_()));
+  if (r.code !== 200) throw new Error('Firebase read ' + path + ' failed (' + r.code + ')');
+  return r.json;
+}
+function loadState_() {
+  var h = rt_('erp/head'); if (!h) return null;
+  var s = rt_('erp/snap/' + h.v + '_' + h.id); if (!s) throw new Error('snapshot missing');
+  var c = s.c || {}, ks = Array.isArray(c) ? c.map(function (_, i) { return i; }) : Object.keys(c).sort(function (a, b) { return a - b; });
+  return JSON.parse(ks.map(function (k) { return c[k]; }).join(''));
+}
+
+/* ---------------- channels ---------------- */
+function sendMail_(to, m, d) {
+  if (!to || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return 'no-email';
+  GmailApp.sendEmail(to, m.subject, m.text, { htmlBody: m.html, name: (d.co && d.co.name) || 'Accounts', replyTo: prop_('REPLY_TO', '') || undefined });
+  return 'ok';
+}
+function sendWA_(to, m) {
+  var n = waNum_(to), prov = prop_('WA_PROVIDER', 'none');
+  if (!n) return 'no-mobile';
+  if (prov === 'cloud') {
+    var body = prop_('WA_TEMPLATE', '') ? { messaging_product: 'whatsapp', to: n, type: 'template', template: { name: prop_('WA_TEMPLATE'), language: { code: prop_('WA_LANG', 'ar') }, components: [{ type: 'body', parameters: [{ type: 'text', text: m.wa.replace(/[\n\t]+/g, ' | ').replace(/ {4,}/g, ' ').slice(0, 1000) }] }] } }
+                                       : { messaging_product: 'whatsapp', to: n, type: 'text', text: { body: m.wa } };
+    var r = http_(prop_('WA_HOST', 'https://graph.facebook.com') + '/v20.0/' + prop_('WA_PHONE_ID') + '/messages', { method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + prop_('WA_TOKEN') }, payload: JSON.stringify(body) });
+    return r.code < 300 ? 'ok' : 'wa-error ' + r.code + ' ' + r.text.slice(0, 160);
+  }
+  if (prov === 'ultramsg') {
+    var u = http_(prop_('WA_HOST', 'https://api.ultramsg.com') + '/' + prop_('WA_INSTANCE') + '/messages/chat', { method: 'post', payload: { token: prop_('WA_TOKEN'), to: '+' + n, body: m.wa } });
+    return u.code < 300 ? 'ok' : 'wa-error ' + u.code + ' ' + u.text.slice(0, 160);
+  }
+  return 'wa-disabled';
+}
+function deliver_(kind, key, ten, m, d, log) {
+  var sent = props_().getProperty('S:' + key) ? JSON.parse(props_().getProperty('S:' + key)) : {}, changed = false;
+  if (prop_('MAIL', '1') !== '0' && !sent.mail) { var a = sendMail_(ten && ten.email, m, d); log.push(kind + ' ' + key + ' mail: ' + a); if (a === 'ok') { sent.mail = Date.now(); changed = true; } }
+  if (!sent.wa) { var w = sendWA_(ten && ten.mobile, m); log.push(kind + ' ' + key + ' wa: ' + w); if (w === 'ok') { sent.wa = Date.now(); changed = true; } }
+  if (changed) props_().setProperty('S:' + key, JSON.stringify(sent));
+}
+
+/* ---------------- message templates (identical to the app) ---------------- */
+/* ERP_MSG — bilingual (AR/EN) accounting-style notices. Pure JS: used by the app and by the Apps Script automation. */
+var ERP_MSG=(function(){
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var money=function(n,cur){n=+n||0;var p=n.toFixed(3).split('.');p[0]=p[0].replace(/\B(?=(\d{3})+(?!\d))/g,',');return p.join('.')+' '+(cur||'OMR')};
+var nm=function(o,l){o=o||{};return l=='ar'?(o.nameAr||o.nameEn||''):(o.nameEn||o.nameAr||'')};
+var coName=function(d){return (d.co&&d.co.name)||'Property Management'};
+var HDR=function(d,tag){return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-radius:16px;overflow:hidden;background:#0b1634;background-image:linear-gradient(135deg,#0b1634,#1d4ed8)"><tr><td style="padding:22px 26px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="width:58px;height:58px;border-radius:16px;background:#f59e0b;text-align:center;font-size:30px;line-height:58px">&#127970;</td><td style="padding:0 16px;color:#fff;font-family:Tahoma,Arial,sans-serif"><div style="font-size:21px;font-weight:700">'+esc(coName(d))+'</div><div style="font-size:13px;opacity:.8;margin-top:3px">'+esc(tag)+'</div></td></tr></table></td></tr></table>'};
+var ROW=function(k,v,strong,rtl){return '<tr><td style="padding:9px 12px;border-bottom:1px solid #e5e7eb;color:#475569;font-size:14px;text-align:'+(rtl?'right':'left')+'">'+k+'</td><td style="padding:9px 12px;border-bottom:1px solid #e5e7eb;font-size:14px;'+(strong?'font-weight:700;color:#b91c1c;':'font-weight:600;')+'text-align:'+(rtl?'left':'right')+'" dir="ltr">'+v+'</td></tr>'};
+var TBL=function(rows){return '<table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:10px;border-collapse:separate;margin:12px 0">'+rows+'</table>'};
+var toText=function(h){return h.replace(/<td style="width:58px[^>]*>&#127970;<\/td>/,'').replace(/<\/td><td(?![^>]*width="50%")[^>]*>/g,': ').replace(/&nbsp;/g,' ').replace(/&#127970;/g,'').replace(/<\/(p|tr|div)>/g,'\n').replace(/<(br|hr)[^>]*>/g,'\n').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim()};
+var STG={1:{ar:'إشعار استحقاق (1 من 3)',en:'Payment notice (1 of 3)',arL:'تذكير مبكر',enL:'Early reminder'},2:{ar:'إشعار تذكير ثانٍ (2 من 3)',en:'Second reminder (2 of 3)',arL:'تذكير ثانٍ',enL:'Second reminder'},3:{ar:'إشعار أخير قبل الاستحقاق (3 من 3)',en:'Final notice before due date (3 of 3)',arL:'إشعار أخير',enL:'Final notice'}};
+function dayWord(n,l){if(l=='ar')return n==1?'غداً (بعد يوم واحد)':(n==2?'بعد يومين':'بعد '+n+' أيام');return n==1?'tomorrow (in 1 day)':'in '+n+' days'}
+function reminder(d){
+ var cur=d.cur||'OMR',i=d.inst,tot=+(i.rent+i.vat).toFixed(3),bal=+(tot-(i.paid||0)).toFixed(3),st=STG[d.stage]||STG[1];
+ var tAr=nm(d.ten,'ar'),tEn=nm(d.ten,'en'),loc=function(l){return d.bld?nm(d.bld,l):''},u=d.unit&&d.unit.no;
+ var line=function(l){var r=[];r.push(l=='ar'?'الإيجار':'Rent');return r};
+ var arRows=ROW('الإيجار الأساسي',money(i.rent,cur),0,1)+(i.vat>0?ROW('ضريبة القيمة المضافة',money(i.vat,cur),0,1):'')+ROW('إجمالي القسط',money(tot,cur),0,1)+(i.paid>0?ROW('المسدد سابقاً',money(i.paid,cur),0,1):'')+ROW('الرصيد المستحق للقسط',money(bal,cur),1,1)+ROW('إجمالي الرصيد المستحق على العقد حتى تاريخه',money(d.outstanding,cur),0,1);
+ var enRows=ROW('Base rent',money(i.rent,cur))+(i.vat>0?ROW('VAT',money(i.vat,cur)):'')+ROW('Installment total',money(tot,cur))+(i.paid>0?ROW('Paid to date',money(i.paid,cur)):'')+ROW('Installment balance due',money(bal,cur),1)+ROW('Total contract balance outstanding to date',money(d.outstanding,cur));
+ var ctx=function(l){return l=='ar'?('عقد الإيجار رقم <b>'+esc(d.con.no)+'</b> — الوحدة <b>'+esc(u)+'</b>'+(loc('ar')?' — '+esc(loc('ar')):'')):('Lease no. <b>'+esc(d.con.no)+'</b> — Unit <b>'+esc(u)+'</b>'+(loc('en')?' — '+esc(loc('en')):''))};
+ var sub='['+st.enL+' '+d.stage+'/3] Rent installment '+i.no+' due '+i.due+' — Unit '+u+' | '+st.arL+' — استحقاق القسط '+i.no+' بتاريخ '+i.due;
+ var foot=function(l){return l=='ar'?'نرجو التكرم بسداد المبلغ المستحق في موعده. وإن كان السداد قد تم، فيُرجى إرسال إثبات التحويل/الإيصال لتحديث السجلات وتجاهل هذا الإشعار. للاستفسار يُرجى التواصل مع إدارة الحسابات'+(d.co&&d.co.phone?' على '+esc(d.co.phone):'')+'.':'Kindly settle the amount due on or before the due date. If payment has already been made, please send the transfer/receipt proof so our records can be updated, and disregard this notice. For queries please contact Accounts'+(d.co&&d.co.phone?' on '+esc(d.co.phone):'')+'.'};
+ var html='<div style="background:#f1f5f9;padding:18px;font-family:Tahoma,Arial,sans-serif"><div style="max-width:640px;margin:auto;background:#fff;border-radius:18px;padding:18px;box-shadow:0 6px 24px rgba(15,23,42,.1)">'+HDR(d,'المحاسبة · العقود · التحصيل · التقارير')
+  +'<div dir="rtl" style="text-align:right;margin-top:18px;color:#0f172a;font-size:15px;line-height:1.9"><div style="display:inline-block;background:#fef3c7;color:#92400e;border-radius:99px;padding:3px 14px;font-weight:700;font-size:13px">'+st.ar+'</div><p>السيد/ة <b>'+esc(tAr||tEn)+'</b> المحترم/ة،<br>تحية طيبة وبعد،</p><p>نفيدكم بأن القسط رقم <b>'+i.no+'</b>'+(i.of?' من '+i.of:'')+' المستحق على '+ctx('ar')+' يستحق السداد بتاريخ <b dir="ltr">'+i.due+'</b>، أي <b>'+dayWord(d.days,'ar')+'</b>.</p>'+TBL(arRows)+'<p style="color:#334155">'+foot('ar')+'</p><p>وتفضلوا بقبول فائق الاحترام،<br><b>'+esc(coName(d))+'</b><br><span style="color:#64748b;font-size:13px">إدارة الحسابات — الذمم المدينة</span></p></div>'
+  +'<hr style="border:0;border-top:2px dashed #cbd5e1;margin:20px 0">'
+  +'<div dir="ltr" style="text-align:left;color:#0f172a;font-size:15px;line-height:1.8"><div style="display:inline-block;background:#fef3c7;color:#92400e;border-radius:99px;padding:3px 14px;font-weight:700;font-size:13px">'+st.en+'</div><p>Dear <b>'+esc(tEn||tAr)+'</b>,<br>Greetings,</p><p>This is to notify you that installment no. <b>'+i.no+'</b>'+(i.of?' of '+i.of:'')+' under '+ctx('en')+' falls due on <b>'+i.due+'</b>, i.e. <b>'+dayWord(d.days,'en')+'</b>.</p>'+TBL(enRows)+'<p style="color:#334155">'+foot('en')+'</p><p>Yours faithfully,<br><b>'+esc(coName(d))+'</b><br><span style="color:#64748b;font-size:13px">Accounts Department — Receivables</span></p></div></div><p style="text-align:center;color:#94a3b8;font-size:12px">This is an automated accounting notice · إشعار محاسبي آلي</p></div>';
+ var strip=function(s){return s.replace(/<[^>]+>/g,'')};
+ var wa='*'+st.ar+'*\n'+coName(d)+'\n\nالسيد/ة '+(tAr||tEn)+' المحترم/ة،\nالقسط رقم '+i.no+(i.of?' من '+i.of:'')+' — عقد '+d.con.no+' — الوحدة '+u+'\n📅 الاستحقاق: '+i.due+' ('+dayWord(d.days,'ar')+')\n• إجمالي القسط: '+money(tot,cur)+(i.paid>0?'\n• المسدد: '+money(i.paid,cur):'')+'\n• *الرصيد المستحق: '+money(bal,cur)+'*\n• إجمالي الرصيد على العقد: '+money(d.outstanding,cur)+'\n\nنرجو السداد في الموعد، وإن تم السداد يُرجى إرسال الإثبات.'
+  +'\n\n━━━━━━━━\n*'+st.en+'*\nDear '+(tEn||tAr)+',\nInstallment '+i.no+(i.of?' of '+i.of:'')+' — Lease '+d.con.no+' — Unit '+u+'\n📅 Due: '+i.due+' ('+dayWord(d.days,'en')+')\n• Installment total: '+money(tot,cur)+(i.paid>0?'\n• Paid: '+money(i.paid,cur):'')+'\n• *Balance due: '+money(bal,cur)+'*\n• Total contract balance: '+money(d.outstanding,cur)+'\n\nKindly pay on time; if already paid, please send proof of payment.\n— '+coName(d)+' | Accounts';
+ return{subject:sub,html:html,text:toText(html),wa:wa}}
+function sr(d){
+ var t=d.t,kind=d.kind||'new',cur=null,tAr=nm(d.ten,'ar'),tEn=nm(d.ten,'en'),u=d.unit&&d.unit.no,locA=d.bld?nm(d.bld,'ar'):'',locE=d.bld?nm(d.bld,'en'):'';
+ var head=kind=='new'?{ar:'تأكيد استلام طلب خدمة',en:'Service request received'}:{ar:'تحديث حالة طلب الخدمة',en:'Service request status update'};
+ var rowsA=ROW('رقم الطلب','<b>'+esc(t.no)+'</b>',0,1)+ROW('الخدمة',esc(t.cat.ar),0,1)+ROW('الأولوية',esc(t.prio.ar),0,1)+ROW('الحالة الحالية',esc(t.st.ar),kind!='new',1)+(t.slaH?ROW('مدة الاستجابة المستهدفة',t.slaH+' ساعة',0,1):'')+(t.due?ROW('الموعد المستهدف للمعالجة',esc(t.due),0,1):'')+ROW('تاريخ التسجيل',esc(t.at),0,1);
+ var rowsE=ROW('Request no.','<b>'+esc(t.no)+'</b>')+ROW('Service',esc(t.cat.en))+ROW('Priority',esc(t.prio.en))+ROW('Current status',esc(t.st.en),kind!='new')+(t.slaH?ROW('Target response time',t.slaH+' h'):'')+(t.due?ROW('Target completion',esc(t.due)):'')+ROW('Logged on',esc(t.at));
+ var note=function(l){return t.note?('<p style="background:#f8fafc;border-radius:10px;padding:10px 14px;color:#334155">'+(l=='ar'?'ملاحظة الإدارة: ':'Management note: ')+esc(t.note)+'</p>'):''};
+ var introA=kind=='new'?'نفيدكم باستلام طلب الخدمة الخاص بكم الخاص بالوحدة <b>'+esc(u)+'</b>'+(locA?' — '+esc(locA):'')+'، وقد تم تسجيله بالرقم المبيّن أدناه. سيتولى الفريق المختص معالجته ضمن المدة المستهدفة، وسنوافيكم بأي مستجدات.':'نفيدكم بتحديث حالة طلب الخدمة الخاص بالوحدة <b>'+esc(u)+'</b>'+(locA?' — '+esc(locA):'')+' إلى: <b>'+esc(t.st.ar)+'</b>.';
+ var introE=kind=='new'?'We confirm receipt of your service request for unit <b>'+esc(u)+'</b>'+(locE?' — '+esc(locE):'')+'. It has been logged under the reference below and the responsible team will handle it within the target time. We will keep you updated.':'Your service request for unit <b>'+esc(u)+'</b>'+(locE?' — '+esc(locE):'')+' has been updated to: <b>'+esc(t.st.en)+'</b>.';
+ var html='<div style="background:#f1f5f9;padding:18px;font-family:Tahoma,Arial,sans-serif"><div style="max-width:640px;margin:auto;background:#fff;border-radius:18px;padding:18px;box-shadow:0 6px 24px rgba(15,23,42,.1)">'+HDR(d,'بوابة خدمات المستأجرين · Tenant services')
+  +'<div dir="rtl" style="text-align:right;margin-top:18px;font-size:15px;line-height:1.9;color:#0f172a"><div style="display:inline-block;background:#dbeafe;color:#1e3a8a;border-radius:99px;padding:3px 14px;font-weight:700;font-size:13px">'+head.ar+'</div><p>السيد/ة <b>'+esc(tAr||tEn)+'</b> المحترم/ة،<br>تحية طيبة وبعد،</p><p>'+introA+'</p>'+TBL(rowsA)+note('ar')+'<p style="color:#334155">يمكنكم متابعة الطلب في أي وقت عبر بوابة المستأجرين بإدخال رقم الوحدة والجوال المسجّل.'+(d.co&&d.co.phone?' وللحالات العاجلة: '+esc(d.co.phone):'')+'</p><p>مع التقدير،<br><b>'+esc(coName(d))+'</b></p></div><hr style="border:0;border-top:2px dashed #cbd5e1;margin:20px 0">'
+  +'<div dir="ltr" style="text-align:left;font-size:15px;line-height:1.8;color:#0f172a"><div style="display:inline-block;background:#dbeafe;color:#1e3a8a;border-radius:99px;padding:3px 14px;font-weight:700;font-size:13px">'+head.en+'</div><p>Dear <b>'+esc(tEn||tAr)+'</b>,</p><p>'+introE+'</p>'+TBL(rowsE)+note('en')+'<p style="color:#334155">You can track the request any time through the tenant portal using your unit number and registered mobile.'+(d.co&&d.co.phone?' For urgent matters: '+esc(d.co.phone):'')+'</p><p>Kind regards,<br><b>'+esc(coName(d))+'</b></p></div></div><p style="text-align:center;color:#94a3b8;font-size:12px">Automated message · رسالة آلية</p></div>';
+ var sub=(kind=='new'?'Service request received ':'Service request update ')+t.no+' — Unit '+u+' | '+(kind=='new'?'استلام طلب الخدمة ':'تحديث طلب الخدمة ')+t.no;
+ var wa='*'+head.ar+'*\n'+coName(d)+'\n\nالسيد/ة '+(tAr||tEn)+'،\n'+(kind=='new'?'تم استلام طلبك للوحدة '+u+'.':'تم تحديث حالة طلبك للوحدة '+u+'.')+'\n🔖 رقم الطلب: *'+t.no+'*\n🧰 الخدمة: '+t.cat.ar+'\n⚡ الأولوية: '+t.prio.ar+'\n📌 الحالة: *'+t.st.ar+'*'+(t.slaH&&kind=='new'?'\n⏱ الاستجابة المستهدفة: '+t.slaH+' ساعة':'')+(t.note?'\n📝 '+t.note:'')
+  +'\n\n━━━━━━━━\n*'+head.en+'*\nDear '+(tEn||tAr)+',\n'+(kind=='new'?'Your request for unit '+u+' has been received.':'Your request for unit '+u+' has been updated.')+'\n🔖 Ref: *'+t.no+'*\n🧰 Service: '+t.cat.en+'\n⚡ Priority: '+t.prio.en+'\n📌 Status: *'+t.st.en+'*'+(t.slaH&&kind=='new'?'\n⏱ Target response: '+t.slaH+' h':'')+(t.note?'\n📝 '+t.note:'')+'\n— '+coName(d);
+ return{subject:sub,html:html,text:toText(html),wa:wa}}
+
+function staff(d){
+ var t=d.t,tA=nm(d.ten,'ar'),tE=nm(d.ten,'en'),u=d.unit&&d.unit.no,bA=d.bld?nm(d.bld,'ar'):'',bE=d.bld?nm(d.bld,'en'):'',lv=+t.lv||0,col=lv>=3?'#b91c1c':lv==2?'#b45309':'#1d4ed8',pi=lv>=3?'🔴':lv==2?'🟠':lv==1?'🔵':'🟢';
+ var cell=function(ar,en,v,rtl){return '<td width="50%" style="padding:6px"><div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;text-align:'+(rtl?'right':'left')+'"><div style="font-size:11px;color:#64748b;letter-spacing:.3px">'+ar+' · '+en+'</div><div style="font-size:17px;font-weight:700;color:#0f172a;margin-top:4px">'+v+'</div></div></td>'};
+ var grid='<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0"><tr>'+cell('المبنى','Building',esc(bA||bE)+(bA&&bE&&bA!=bE?'<div style="font-size:12px;font-weight:400;color:#64748b">'+esc(bE)+'</div>':''),0)+cell('الوحدة','Unit','<span dir="ltr">'+esc(u)+'</span>',0)+'</tr><tr>'+cell('المستأجر','Tenant',esc(tA||tE)+(tA&&tE&&tA!=tE?'<div style="font-size:12px;font-weight:400;color:#64748b">'+esc(tE)+'</div>':''),0)+cell('نوع الخدمة','Service type',esc(t.cat.ar)+'<div style="font-size:12px;font-weight:400;color:#64748b">'+esc(t.cat.en)+'</div>',0)+'</tr></table>';
+ var R=function(ar,en,v){return '<tr><td style="padding:9px 12px;border-bottom:1px solid #e5e7eb;color:#475569;font-size:13px">'+ar+' / '+en+'</td><td style="padding:9px 12px;border-bottom:1px solid #e5e7eb;font-size:14px;font-weight:600;text-align:end" dir="auto">'+v+'</td></tr>'};
+ var rows=R('رقم الطلب','Ticket no.','<span dir="ltr">'+esc(t.no)+'</span>')+R('الأولوية','Priority','<span style="color:'+col+'">'+pi+' '+esc(t.prio.ar)+' / '+esc(t.prio.en)+'</span>')+(t.slaH?R('المدة المستهدفة للاستجابة','Target response',t.slaH+' ساعة / '+t.slaH+' h'):'')+(t.phone?R('هاتف التواصل','Contact phone','<span dir="ltr">'+esc(t.phone)+'</span>'):'')+R('تاريخ التسجيل','Logged on','<span dir="ltr">'+esc(t.at)+'</span>');
+ var dsc=t.desc?'<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px 14px;margin:12px 0;color:#78350f;font-size:14px;line-height:1.8" dir="auto"><b>وصف الطلب / Description:</b><br>'+esc(t.desc)+'</div>':'';
+ var html='<div style="background:#f1f5f9;padding:18px;font-family:Tahoma,Arial,sans-serif"><div style="max-width:660px;margin:auto;background:#fff;border-radius:18px;padding:18px;box-shadow:0 6px 24px rgba(15,23,42,.1)">'+HDR(d,'إشعار إداري · Management notice')
+  +'<div style="margin-top:16px;border-radius:12px;background:'+col+';color:#fff;padding:12px 18px;text-align:center;font-size:17px;font-weight:700">'+pi+' طلب خدمة جديد من مستأجر &nbsp;|&nbsp; New tenant service request</div>'
+  +'<p style="color:#334155;font-size:14px;line-height:1.9;margin:14px 0 0" dir="rtl">السادة إدارة العقار المحترمون، تحية طيبة وبعد،<br>نحيطكم علماً بورود طلب خدمة جديد عبر بوابة المستأجرين، وتفاصيله أدناه لاتخاذ اللازم.</p>'
+  +'<p style="color:#334155;font-size:14px;line-height:1.8;margin:8px 0 0" dir="ltr">Dear Property Management, kindly note that a new service request was received through the tenant portal. Details below for your action.</p>'
+  +grid+'<table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:10px;border-collapse:separate">'+rows+'</table>'+dsc
+  +'<p style="color:#64748b;font-size:12px;text-align:center;margin:14px 0 0">'+esc(coName(d))+' · إشعار آلي / Automated notice</p></div></div>';
+ var sub=pi+' [New request] '+t.no+' — '+(bE||bA)+' / Unit '+u+' — '+t.cat.en+' | طلب خدمة جديد — '+(bA||bE)+' — وحدة '+u+' — '+t.cat.ar;
+ var wa='🛎️ *طلب خدمة جديد*\n'+coName(d)+'\n\n🏢 المبنى: *'+(bA||bE)+'*\n🚪 الوحدة: *'+u+'*\n👤 المستأجر: *'+(tA||tE)+'*\n🧰 الخدمة: *'+t.cat.ar+'*\n'+pi+' الأولوية: '+t.prio.ar+'\n🔖 رقم الطلب: '+t.no+(t.phone?'\n📞 '+t.phone:'')+(t.desc?'\n📝 '+t.desc:'')
+  +'\n\n━━━━━━━━\n🛎️ *New tenant service request*\n🏢 Building: *'+(bE||bA)+'*\n🚪 Unit: *'+u+'*\n👤 Tenant: *'+(tE||tA)+'*\n🧰 Service: *'+t.cat.en+'*\n'+pi+' Priority: '+t.prio.en+'\n🔖 Ref: '+t.no;
+ return{subject:sub,html:html,text:toText(html),wa:wa}}
+return{reminder:reminder,sr:sr,staff:staff,money:money}})();
+
+/* ---------------- 1) collection reminders ---------------- */
+function outst_(D, cid, upTo) { var t = 0; (D.sch || []).forEach(function (s) { if (s.con == cid && s.due <= upTo) t += s.rent + s.vat - s.paid; }); return +t.toFixed(3); }
+function reminders_(D, log) {
+  var today = todayStr_(), co = { name: (D.co && D.co.name) || '', phone: prop_('CO_PHONE', (D.rmd && D.rmd.cfg && D.rmd.cfg.phone) || (D.sr && D.sr.cfg && D.sr.cfg.phone) || '') }, n = 0;
+  (D.con || []).forEach(function (c) {
+    if (c.del || CFG.ACT.indexOf(c.st) < 0) return;
+    var ten = (D.ten || []).filter(function (t) { return t.id == c.ten && !t.del; })[0], unit = (D.units || []).filter(function (u) { return u.id == c.unit; })[0];
+    var bld = (D.props || []).filter(function (p) { return p.id == (c.prop || (unit && unit.prop)); })[0];
+    var sch = (D.sch || []).filter(function (s) { return s.con == c.id; }).sort(function (a, b) { return a.no - b.no; });
+    sch.forEach(function (s) {
+      var rem = +(s.rent + s.vat - s.paid).toFixed(3); if (rem <= 0.0004) return;
+      var days = dnum_(s.due, today), stage = days >= 1 ? stageOf_(days) : 0; if (!stage) return;
+      var m = ERP_MSG.reminder({ co: co, cur: (D.co && D.co.cur) || CFG.CUR, ten: ten || {}, con: { no: c.no }, bld: bld || null, unit: unit || { no: '' }, inst: { no: s.no, of: sch.length, due: s.due, rent: s.rent, vat: s.vat, paid: s.paid }, outstanding: outst_(D, c.id, s.due), stage: stage, days: days });
+      deliver_('reminder', 'R' + s.id + ':' + stage, ten, m, { co: co }, log); n++;
+    });
+  });
+  return n;
+}
+
+/* ---------------- 2) service requests ---------------- */
+function hex_(bytes) { return bytes.map(function (b) { return ('0' + ((b < 0 ? b + 256 : b)).toString(16)).slice(-2); }).join(''); }
+function gkey_(uid, mobile) { var dg = String(mobile || '').replace(/\D/g, '').slice(-8); if (dg.length < 7) return ''; return hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'perp-gp|' + uid + '|' + dg)).slice(0, 32); }
+function unitOfKey_(D, k) {
+  var tk = (D.sr && D.sr.tok) || {}, uid = null; Object.keys(tk).forEach(function (x) { if (tk[x] === k) uid = +x; });
+  if (uid == null) (D.units || []).forEach(function (u) { var c = (D.con || []).filter(function (c) { return c.unit == u.id && !c.del && CFG.ACT.indexOf(c.st) >= 0; })[0], t = c && (D.ten || []).filter(function (t) { return t.id == c.ten; })[0]; if (t && gkey_(u.id, t.mobile) === k) uid = u.id; });
+  return uid == null ? null : (D.units || []).filter(function (u) { return u.id == uid; })[0] || null;
+}
+function srMsg_(D, t, kind, unit, ten, note) {
+  var c = CAT[t.cat] || CAT.gen, p = PR[t.prio] || PR[1], st = STL[t.st] || STL[0], bld = (D.props || []).filter(function (x) { return unit && x.id == unit.prop; })[0];
+  return ERP_MSG.sr({ kind: kind, co: { name: (D.co && D.co.name) || '', phone: prop_('CO_PHONE', (D.sr && D.sr.cfg && D.sr.cfg.phone) || '') }, ten: ten || {}, unit: unit || { no: '' }, bld: bld || null,
+    t: { no: t.no, cat: { ar: c[0], en: c[1] }, prio: { ar: p[0], en: p[1] }, st: { ar: st[0], en: st[1] }, slaH: Math.max(2, c[2] * p[2]), due: t.due ? fmtTs_(t.due) : '', at: fmtTs_(t.at), note: note || '' } });
+}
+/** Management recipients: the app list (Reminders > Settings) + Script Properties STAFF_EMAILS / STAFF_MOBILES (comma separated). */
+function staffList_(D) {
+  var out = [], seen = {};
+  function add(n, e, m) { var k = (e || '').toLowerCase() + '|' + waNum_(m); if (k === '|' || seen[k]) return; seen[k] = 1; out.push({ nameAr: n || '', nameEn: n || '', email: e || '', mobile: m || '' }); }
+  ((D.rmd && D.rmd.cfg && D.rmd.cfg.staff) || []).forEach(function (x) { add(x.n, x.e, x.m); });
+  prop_('STAFF_EMAILS', '').split(',').forEach(function (e) { e = e.trim(); if (e) add('', e, ''); });
+  prop_('STAFF_MOBILES', '').split(',').forEach(function (m) { m = m.trim(); if (m) add('', '', m); });
+  return out;
+}
+function notifyStaff_(D, t, unit, ten, extra, log) {
+  var list = staffList_(D); if (!list.length) return;
+  var c = CAT[t.cat] || CAT.gen, p = PR[t.prio] || PR[1], bld = (D.props || []).filter(function (x) { return unit && x.id == unit.prop; })[0];
+  var m = ERP_MSG.staff({ co: { name: (D.co && D.co.name) || '' }, ten: ten || {}, unit: unit || { no: '' }, bld: bld || null,
+    t: { no: t.no, cat: { ar: c[0], en: c[1] }, prio: { ar: p[0], en: p[1] }, lv: t.prio, slaH: Math.max(2, c[2] * p[2]), phone: extra.phone || (ten && ten.mobile) || '', at: fmtTs_(t.at), desc: extra.desc || '' } });
+  list.forEach(function (s, i) { deliver_('staff-notice', 'F' + t.no + ':' + i, s, m, { co: D.co }, log); });
+}
+function requests_(D, inbox, log) {
+  var base = !props_().getProperty('BASELINE'), n = 0, seen = {};
+  function tenantOf(unit) { var c = (D.con || []).filter(function (c) { return unit && c.unit == unit.id && !c.del && CFG.ACT.indexOf(c.st) >= 0; })[0]; return c ? (D.ten || []).filter(function (t) { return t.id == c.ten; })[0] : null; }
+  ((D.sr && D.sr.list) || []).forEach(function (t) {
+    if (t.del) return; seen[t.no] = 1;
+    var key = 'T:' + t.no, last = props_().getProperty(key);
+    if (base) { props_().setProperty(key, String(t.st)); props_().setProperty('S:N' + t.no, '{"mail":1,"wa":1}'); return; }
+    var unit = (D.units || []).filter(function (u) { return u.id == t.unit; })[0], ten = (D.ten || []).filter(function (x) { return x.id == t.ten; })[0] || tenantOf(unit);
+    if (ten && !ten.mobile && t.phone) ten = { nameAr: ten.nameAr, nameEn: ten.nameEn, email: ten.email, mobile: t.phone };
+    if (last == null) { deliver_('request-new', 'N' + t.no, ten, srMsg_(D, t, 'new', unit, ten, ''), { co: D.co }, log); if (t.src !== 'staff') notifyStaff_(D, t, unit, ten, { desc: t.desc, phone: t.phone }, log); props_().setProperty(key, String(t.st)); n++; }
+    if (last != null && +last !== t.st && t.st >= 1) {
+      var pub = (t.log || []).filter(function (e) { return e.pub && e.txt; }).slice(-1)[0];
+      deliver_('request-status', 'U' + t.no + ':' + t.st, ten, srMsg_(D, t, 'st', unit, ten, pub ? pub.txt : ''), { co: D.co }, log); props_().setProperty(key, String(t.st)); n++;
+    } else if (last != null && +last !== t.st) props_().setProperty(key, String(t.st));
+  });
+  Object.keys(inbox || {}).forEach(function (no) {
+    var e = inbox[no]; if (!e || e.done || !e.t || seen[no]) return;
+    var key = 'T:' + no; if (props_().getProperty(key) != null) return;
+    var raw; try { raw = JSON.parse(e.t); } catch (x) { return; }
+    var unit = unitOfKey_(D, e.k); if (!unit) return;
+    if (base) { props_().setProperty(key, '0'); return; }
+    var ten = tenantOf(unit) || {};
+    if (!ten.mobile && raw.phone) ten = { nameAr: ten.nameAr, nameEn: ten.nameEn, email: ten.email, mobile: raw.phone };
+    var c = CAT[raw.cat] || CAT.gen, p = PR[raw.prio] || PR[1], at = +raw.at || Date.now();
+    var t = { no: no, cat: raw.cat, prio: +raw.prio >= 0 ? +raw.prio : 1, st: 0, at: at, due: at + Math.max(2, c[2] * p[2]) * 36e5 };
+    deliver_('request-new', 'N' + no, ten, srMsg_(D, t, 'new', unit, ten, ''), { co: D.co }, log); notifyStaff_(D, t, unit, ten, { desc: raw.desc, phone: raw.phone }, log); props_().setProperty(key, '0'); n++;
+  });
+  if (base) props_().setProperty('BASELINE', String(Date.now()));
+  return n;
+}
+
+/* ---------------- entry points (triggers) ---------------- */
+function dailyReminders() { var log = [], D = loadState_(); if (!D) return log; var n = reminders_(D, log); Logger.log('reminders: ' + n + '\n' + log.join('\n')); return log; }
+function checkRequests() { var log = [], D = loadState_(); if (!D) return log; var n = requests_(D, rt_('erp/inbox/tickets'), log); Logger.log('requests: ' + n + '\n' + log.join('\n')); return log; }
+
+/** Run once: creates the triggers (daily reminders 08:05 and request check every 5 minutes). */
+function setup() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('dailyReminders').timeBased().everyDays(1).atHour(8).nearMinute(5).inTimezone(CFG.TZ).create();
+  ScriptApp.newTrigger('checkRequests').timeBased().everyMinutes(5).create();
+  checkRequests();   // first run records existing requests as the baseline (no old messages are sent)
+  Logger.log('Triggers created.');
+}
+/** Sends a sample reminder + request message to YOUR e-mail / mobile (Script Properties TEST_EMAIL, TEST_MOBILE). */
+function testSend() {
+  var d = { co: { name: prop_('CO_NAME', 'Property ERP'), phone: prop_('CO_PHONE', '') } }, log = [];
+  var m = ERP_MSG.reminder({ co: d.co, cur: CFG.CUR, ten: { nameAr: 'مستأجر تجريبي', nameEn: 'Test Tenant' }, con: { no: 'CN-TEST' }, bld: { nameAr: 'مبنى تجريبي', nameEn: 'Test Building' }, unit: { no: 'T-1' }, inst: { no: 1, of: 12, due: todayStr_(), rent: 450, vat: 0, paid: 0 }, outstanding: 450, stage: 1, days: 7 });
+  log.push('mail: ' + sendMail_(prop_('TEST_EMAIL', ''), m, d)); log.push('wa: ' + sendWA_(prop_('TEST_MOBILE', ''), m));
+  Logger.log(log.join('\n')); return log;
+}
