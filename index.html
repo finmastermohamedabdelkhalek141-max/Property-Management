@@ -5816,7 +5816,14 @@ body:not(.ctlon) .top>button[onclick="sample()"],body:not(.ctlon) .top>button[on
 /* ===== Quick add-expense button under the logo ===== */
 (function(){
 
-window.usrGo=function(){if(typeof VIEWS.usr=='function'){V='usr';go();setTimeout(function(){const bt=document.querySelector(".side button[onclick*=\"'usr'\"]");if(bt)bt.scrollIntoView({block:'center'})},80)}};
+window.usrGo=function(){let why='';if(typeof VIEWS.usr!='function'){why='VIEWS.usr missing'}else{V='usr';try{go()}catch(e){why=String(e&&e.message||e)}
+ const chk=function(){const h1=document.querySelector('header.top h1'),ok=h1&&h1.textContent.indexOf(t('usr'))>-1;if(ok){try{const bt=document.querySelector(".side button[onclick*=\"'usr'\"]");if(bt)bt.scrollIntoView({block:'center'})}catch(e){}return}
+  let html='';try{html=VIEWS.usr()}catch(e){why=why||String(e&&e.message||e)}
+  const mn=document.querySelector('main');if(mn&&html){mn.innerHTML=html;try{h1&&(h1.textContent=t('usr'))}catch(e){}return}
+  if(!why)why='V='+V+' (blocked by permissions: '+(typeof cg=='function'?'cg(usr)='+cg('usr'):'')+')';
+  try{popNote(b('تعذّر فتح الصلاحيات: ','Cannot open permissions: ')+why,'err','🔐',9000)}catch(e){alert(why)}};
+ setTimeout(chk,150);return}
+ try{popNote(b('تعذّر فتح الصلاحيات: ','Cannot open permissions: ')+why,'err','🔐',9000)}catch(e){}};
 window.ctlAsk=function(){if(document.getElementById('ctlq'))return;const o=document.createElement('div');o.id='ctlq';
  o.innerHTML='<div class="ctlqb"><h3>🔐 '+b('شاشة الصلاحيات','Permissions screen')+'</h3><p>'+b('أدخل الرمز للدخول','Enter the code to continue')+'</p><input type="password" inputmode="numeric" autocomplete="off" id="ctlqi" placeholder="••••••"><div class="ctlqe"></div><div class="ctlqa"><button type="button" class="b" id="ctlqok">'+b('دخول','Enter')+'</button><button type="button" class="b s" id="ctlqno">'+b('إلغاء','Cancel')+'</button></div></div>';
  document.body.appendChild(o);const i=o.querySelector('#ctlqi');i.focus();const cl=()=>o.remove();
@@ -5873,7 +5880,7 @@ const st=document.createElement('style');st.textContent=`
 (function(){const g0=go;go=function(){g0.apply(this,arguments);try{const side=document.querySelector('.side'),lg=side&&side.querySelector('.logo');if(!lg)return;
  const on=!!side.querySelector('.ctlk.on')&&typeof VIEWS.usr=='function';let q=side.querySelector('#usrside');
  if(!on){if(q)q.remove();return}
- if(!q){q=document.createElement('button');q.id='usrside';q.type='button';q.onclick=function(){V='usr';go()};lg.insertAdjacentElement('afterend',q)}
+ if(!q){q=document.createElement('button');q.id='usrside';q.type='button';q.onclick=function(){window.usrGo()};lg.insertAdjacentElement('afterend',q)}
  q.className=V=='usr'?'act':'';q.innerHTML='<span>🔐</span>'+b('المستخدمون والصلاحيات','Users & Permissions')}catch(e){console.error(e)}};
 const st=document.createElement('style');st.textContent='.side #usrside{margin:8px 12px 4px!important;width:calc(100% - 24px)!important;border:1px solid rgba(245,158,11,.55)!important;background:rgba(245,158,11,.14)!important;color:#fde68a!important;font-weight:700}.side #usrside.act{background:linear-gradient(90deg,#b45309,#f59e0b)!important;color:#fff!important}';document.head.appendChild(st)})();
 /* ===== Login gate ===== */
