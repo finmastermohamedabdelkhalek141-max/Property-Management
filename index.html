@@ -5813,6 +5813,16 @@ body:not(.ctlon) .top>button[onclick="sample()"],body:not(.ctlon) .top>button[on
 @media print{#cmdk,.cmdkb{display:none!important}}`;document.head.appendChild(st);
 })();
 
+/* ===== Quick add-expense button under the logo ===== */
+(function(){
+const g0=go;go=function(){g0.apply(this,arguments);try{const side=document.querySelector('.side'),lg=side&&side.querySelector('.logo');if(!lg||typeof window.fExp!='function')return;
+ let ok=true;try{if(typeof can=='function')ok=can('exp','w')!==false}catch(e){}
+ let q=side.querySelector('#qexb');if(!ok){if(q)q.remove();return}
+ if(!q){q=document.createElement('button');q.id='qexb';q.type='button';q.onclick=function(){window.fExp()};lg.insertAdjacentElement('afterend',q)}
+ q.textContent='＋ '+b('إضافة مصروف','Add expense')}catch(e){console.error(e)}};
+const st=document.createElement('style');st.textContent=`.side #qexb{display:flex!important;justify-content:center;align-items:center;gap:6px;margin:6px 12px 10px!important;width:calc(100% - 24px)!important;padding:10px 12px!important;border-radius:12px!important;border:0!important;background:linear-gradient(135deg,#f59e0b,#f97316)!important;color:#fff!important;font-weight:700;box-shadow:0 6px 16px #f9731640!important}.side #qexb:hover{filter:brightness(1.08)}@media print{#qexb{display:none!important}}`;document.head.appendChild(st);
+})();
+
 /* ===== Login gate ===== */
 (()=>{try{if(new URLSearchParams(location.search).has('sr'))return}catch(e){}
 const H=s=>{let a=0xdeadbeef,c=0x41c6ce57;for(let i=0;i<s.length;i++){const k=s.charCodeAt(i);a=Math.imul(a^k,2654435761);c=Math.imul(c^k,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(c^(c>>>13),3266489909);c=Math.imul(c^(c>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return(4294967296*(2097151&c)+(a>>>0)).toString(36)};
