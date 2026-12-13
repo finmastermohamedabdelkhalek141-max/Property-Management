@@ -5406,7 +5406,7 @@ const st=document.createElement('style');st.id='gxcss';st.textContent=`
 const HID=['ownr','dimr','gap','adm','usr'],KEY='perp_ctl',CODE='1412003';
 const rd=()=>{try{return sessionStorage.getItem(KEY)=='1'}catch(e){return !!window.__ctlOn}};
 const wr=v=>{window.__ctlOn=v;try{v?sessionStorage.setItem(KEY,'1'):sessionStorage.removeItem(KEY)}catch(e){}};
-window.ctlTry=v=>{v=String(v||'').trim();if(!v)return;if(v===CODE){wr(true);go()}else{const i=document.getElementById('ctlin');if(i){i.value='';i.classList.add('bad');setTimeout(()=>i.classList.remove('bad'),600)}}};
+window.ctlTry=v=>{v=String(v||'').trim();if(!v)return;if(v===CODE){wr(true);if(typeof VIEWS[HID[4]]=='function')V='usr';go();setTimeout(function(){try{const bt=document.querySelector(".side button[onclick*=\"'usr'\"]");if(bt)bt.scrollIntoView({block:'center'})}catch(e){}},80)}else{const i=document.getElementById('ctlin');if(i){i.value='';i.classList.add('bad');setTimeout(()=>i.classList.remove('bad'),600)}}};
 window.ctlLock=()=>{wr(false);if(HID.includes(V))V='dash';go()};
 const g0=go;
 go=function(){
@@ -5796,7 +5796,7 @@ const scrollTo_=o=>{const e=o.querySelector('.cki.ckon');if(e&&e.scrollIntoView)
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()=='k'){e.preventDefault();window.cmdkOpen()}else if(e.key=='/'&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')&&!document.getElementById('gate')){e.preventDefault();window.cmdkOpen()}});
 /* top bar: search button; demo/reset buttons only when the control code is entered */
 const g0=go;go=function(){g0.apply(this,arguments);try{const h=document.querySelector('header.top');if(h){if(!h.querySelector('#cmdkb')){const bt=document.createElement('button');bt.id='cmdkb';bt.type='button';bt.className='b s cmdkb';bt.onclick=window.cmdkOpen;bt.innerHTML='🔍 <span>'+b('بحث سريع','Quick search')+'</span> <kbd>Ctrl K</kbd>';const burger=h.querySelector('.burger'),h1=h.querySelector('h1');(h1&&h1.nextSibling)?h.insertBefore(bt,h1.nextSibling):h.appendChild(bt)}else h.querySelector('#cmdkb span').textContent=b('بحث سريع','Quick search')}
-  document.body.classList.toggle('ctlon',!!document.querySelector('.ctlk.on'))}catch(e){}};
+  const on_=!!document.querySelector('.ctlk.on');document.body.classList.toggle('ctlon',on_);const hh=document.querySelector('header.top');if(hh){let ub=hh.querySelector('#usrb');if(on_&&!ub){ub=document.createElement('button');ub.id='usrb';ub.type='button';ub.className='b s';ub.onclick=function(){V='usr';go()};hh.insertBefore(ub,hh.querySelector('#cmdkb')?hh.querySelector('#cmdkb').nextSibling:hh.firstChild)}if(ub){if(on_)ub.textContent='🔐 '+b('الصلاحيات','Permissions');else ub.remove()}}}catch(e){}};
 const st=document.createElement('style');st.textContent=`
 #cmdk{position:fixed;inset:0;z-index:99990;background:rgba(8,12,24,.55);backdrop-filter:blur(4px);display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 0}
 .ckb{width:min(640px,100%);background:var(--card);color:var(--tx);border-radius:20px;box-shadow:0 30px 80px #000a,0 0 0 1px var(--bd);overflow:hidden;animation:ckin .18s ease-out}@keyframes ckin{from{opacity:0;transform:translateY(-10px) scale(.98)}}
