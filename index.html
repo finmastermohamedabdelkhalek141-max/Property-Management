@@ -5869,6 +5869,13 @@ const st=document.createElement('style');st.textContent=`
 @media print{.hx{display:none}}`;document.head.appendChild(st);
 })();
 
+/* ===== Permissions shortcut at the top of the sidebar ===== */
+(function(){const g0=go;go=function(){g0.apply(this,arguments);try{const side=document.querySelector('.side'),lg=side&&side.querySelector('.logo');if(!lg)return;
+ const on=!!side.querySelector('.ctlk.on')&&typeof VIEWS.usr=='function';let q=side.querySelector('#usrside');
+ if(!on){if(q)q.remove();return}
+ if(!q){q=document.createElement('button');q.id='usrside';q.type='button';q.onclick=function(){V='usr';go()};lg.insertAdjacentElement('afterend',q)}
+ q.className=V=='usr'?'act':'';q.innerHTML='<span>🔐</span>'+b('المستخدمون والصلاحيات','Users & Permissions')}catch(e){console.error(e)}};
+const st=document.createElement('style');st.textContent='.side #usrside{margin:8px 12px 4px!important;width:calc(100% - 24px)!important;border:1px solid rgba(245,158,11,.55)!important;background:rgba(245,158,11,.14)!important;color:#fde68a!important;font-weight:700}.side #usrside.act{background:linear-gradient(90deg,#b45309,#f59e0b)!important;color:#fff!important}';document.head.appendChild(st)})();
 /* ===== Login gate ===== */
 (()=>{try{if(new URLSearchParams(location.search).has('sr'))return}catch(e){}
 const H=s=>{let a=0xdeadbeef,c=0x41c6ce57;for(let i=0;i<s.length;i++){const k=s.charCodeAt(i);a=Math.imul(a^k,2654435761);c=Math.imul(c^k,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(c^(c>>>13),3266489909);c=Math.imul(c^(c>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return(4294967296*(2097151&c)+(a>>>0)).toString(36)};
