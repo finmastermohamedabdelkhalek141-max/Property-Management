@@ -1589,7 +1589,7 @@ function showLogin(msg){let el=login();if(!el){el=document.createElement('div');
  const go2=()=>{const r=doLogin($('#lgu').value,$('#lgp').value);if(r){$('#lge').textContent=r;$('#lgp').value=''}};$('#lgb').onclick=go2;el.querySelectorAll('input').forEach(i=>i.onkeydown=e=>{if(e.key=='Enter')go2()});setTimeout(()=>{const i=$('#lgu');if(i)i.focus()},50)}
 let fails=0,until=0;
 function doLogin(lg,pw){if(Date.now()<until)return b('محاولات كثيرة، انتظر '+Math.ceil((until-Date.now())/1000)+' ثانية','Too many attempts, wait '+Math.ceil((until-Date.now())/1000)+'s');
- const u=users().find(x=>String(x.login).toLowerCase()==String(lg).trim().toLowerCase());
+ const nz_=s=>String(s==null?'':s).replace(/[\u200b-\u200f\ufeff]/g,'').replace(/\s+/g,' ').trim().toLowerCase(),q_=nz_(lg);let u=users().find(x=>nz_(x.login)==q_);if(!u){const byN=users().filter(x=>nz_(x.name)==q_);if(byN.length==1)u=byN[0]}
  if(!u||!u.on||HP(String(pw),u.salt)!==u.ph){fails++;aud2('login-failed',lg);if(fails>=5){until=Date.now()+30000;fails=0}save();return b('اسم الدخول أو كلمة المرور غير صحيحة','Incorrect username or password')}
  fails=0;ssS(u.id);window.ERP_USER=u.name;u.ll=new Date().toISOString();aud2('login',u.login);save();const el=login();if(el)el.remove();go();return ''}
 window.__userLogin=function(lg,pw){try{return hasU()&&doLogin(lg,pw)===''}catch(e){return false}};window.__hasUsers=function(){try{return hasU()}catch(e){return false}};
