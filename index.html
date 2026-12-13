@@ -1587,12 +1587,14 @@ const css=document.createElement('style');css.textContent=`#lgx{position:fixed;i
 function showLogin(msg){let el=login();if(!el){el=document.createElement('div');el.id='lgx';document.body.appendChild(el)}
  el.innerHTML=`<div class="cd"><div class="lo">🏢</div><h2>${t('app')}</h2><p class="s">${b('تسجيل الدخول للنظام','Sign in to continue')}</p><label><span>${b('اسم الدخول','Username')}</span><input id="lgu" autocomplete="username" autofocus></label><label><span>${b('كلمة المرور','Password')}</span><input id="lgp" type="password" autocomplete="current-password"></label><p class="er" id="lge">${msg||''}</p><button class="b" id="lgb">${b('دخول','Sign in')}</button></div>`;
  const go2=()=>{const r=doLogin($('#lgu').value,$('#lgp').value);if(r){$('#lge').textContent=r;$('#lgp').value=''}};$('#lgb').onclick=go2;el.querySelectorAll('input').forEach(i=>i.onkeydown=e=>{if(e.key=='Enter')go2()});setTimeout(()=>{const i=$('#lgu');if(i)i.focus()},50)}
-let fails=0,until=0;
+let fails=0,until=0;/* attempts are unlimited */
 function doLogin(lg,pw){if(Date.now()<until)return b('محاولات كثيرة، انتظر '+Math.ceil((until-Date.now())/1000)+' ثانية','Too many attempts, wait '+Math.ceil((until-Date.now())/1000)+'s');
  const nz_=s=>String(s==null?'':s).replace(/[\u200b-\u200f\ufeff]/g,'').replace(/\s+/g,' ').trim().toLowerCase(),q_=nz_(lg);let u=users().find(x=>nz_(x.login)==q_);if(!u){const byN=users().filter(x=>nz_(x.name)==q_);if(byN.length==1)u=byN[0]}
- if(!u||!u.on||HP(String(pw),u.salt)!==u.ph){fails++;aud2('login-failed',lg);if(fails>=5){until=Date.now()+30000;fails=0}save();return b('اسم الدخول أو كلمة المرور غير صحيحة','Incorrect username or password')}
+ if(!u||!u.on||HP(String(pw),u.salt)!==u.ph){fails=0;aud2('login-failed',lg);save();return b('اسم الدخول أو كلمة المرور غير صحيحة','Incorrect username or password')}
  fails=0;ssS(u.id);window.ERP_USER=u.name;u.ll=new Date().toISOString();aud2('login',u.login);save();const el=login();if(el)el.remove();go();return ''}
-window.__userLogin=function(lg,pw){try{return hasU()&&doLogin(lg,pw)===''}catch(e){return false}};window.__hasUsers=function(){try{return hasU()}catch(e){return false}};
+window.__userLogin=function(lg,pw,lg2){try{if(!hasU())return -1;const nz=s=>String(s==null?'':s).replace(/[\u200b-\u200f\ufeff]/g,'').replace(/\s+/g,' ').trim().toLowerCase(),sp=s=>nz(s).replace(/\s/g,''),c=[lg,lg2].filter(Boolean);
+ const us=users();let u=us.find(x=>c.some(q=>nz(x.login)==nz(q)||sp(x.login)==sp(q)));if(!u){const m=us.filter(x=>c.some(q=>nz(x.name)==nz(q)||sp(x.name)==sp(q)));if(m.length==1)u=m[0]}
+ if(!u)return -1;return doLogin(u.login,pw)===''?1:0}catch(e){return 0}};window.__hasUsers=function(){try{return hasU()}catch(e){return false}};
 window.logout=()=>{aud2('logout',me()&&me().login);ssS(null);window.ERP_USER='';go()};
 let act=Date.now();['click','keydown','mousemove','touchstart'].forEach(e=>addEventListener(e,()=>act=Date.now(),{passive:true}));
 setInterval(()=>{if(hasU()&&me()&&Date.now()-act>30*60*1000){aud2('auto-logout',me().login);ssS(null);window.ERP_USER='';go()}},30000);
@@ -5945,10 +5947,10 @@ function show(){if(document.getElementById('gate'))return;const g=document.creat
   if(H('perp-gate|'+uu+'|'+pp)===OK){pass();return}
   /* named users created in the Users & Permissions screen (data may still be loading: wait a few seconds) */
   busy=true;er.textContent=T2('جارٍ التحقق…','Checking…');let n=0;
-  const tryU=()=>{let okU=false;try{okU=typeof window.__userLogin=='function'&&(window.__userLogin(rawU,rawP)||window.__userLogin(NZ(u.value),pp))}catch(x){}
+  const tryU=()=>{let okU=false,rs=-1;try{rs=typeof window.__userLogin=='function'?window.__userLogin(rawU,rawP,NZ(u.value)):-1;okU=rs===1}catch(x){rs=0}
    if(okU){busy=false;er.textContent='';pass();return}
    const has=typeof window.__hasUsers=='function'&&window.__hasUsers();
-   if(!has&&++n<16){setTimeout(tryU,400);return}
+   if(rs===-1&&++n<60){if(n%6==0){try{window.__pollNow&&window.__pollNow()}catch(x){}}setTimeout(tryU,400);return}
    busy=false;bad()};
   tryU()};
  setTimeout(()=>u.focus(),50)}
@@ -5969,9 +5971,37 @@ document.body.appendChild(bx);
 if(window.__fb){const dt=bx.querySelector('#fbcfg');dt.style.display='block';bx.querySelector('#fbsv').onclick=()=>{const o={};String(bx.querySelector('#fbta').value).replace(/(\w+)\s*:\s*["']([^"']+)["']/g,(m,k,v)=>{o[k]=v});if(o.apiKey&&o.databaseURL){try{localStorage.setItem('perp_fbcfg',JSON.stringify(o))}catch(e){}location.reload()}else bx.querySelector('#le').textContent='apiKey / databaseURL missing'}}
 const call=async(p,method,data)=>{const r=await fetch(API+p,{method:method||'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:data&&JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Object.assign(Error(j.error),{code:r.status});return j};
 async function pull(){const s=await call('/api/state');ver=s.version;rev=s.rev;if(s.data){D=s.data;last=JSON.stringify(D)}else last='';go()}
+
+const isO=x=>x&&typeof x=='object'&&!Array.isArray(x),J=x=>JSON.stringify(x),eq=(a,b)=>J(a)===J(b),CNT=/^(seq|next\w*|cnt|count|ctr|n)$/i;
+let COLL=false;
+function m3(b,l,r,key){
+ if(eq(l,b))return r;if(eq(r,b))return l;if(eq(l,r))return l;
+ if(isO(l)&&isO(r)){const bb=isO(b)?b:{},o={},ks=new Set([...Object.keys(bb),...Object.keys(l),...Object.keys(r)]);
+  for(const k of ks){const inB=k in bb,inL=k in l,inR=k in r;
+   if(inL&&inR)o[k]=m3(bb[k],l[k],r[k],k);
+   else if(inL){if(!inB)o[k]=l[k];else if(!eq(l[k],bb[k]))o[k]=l[k]}   /* removed remotely: keep only if locally edited */
+   else if(inR){if(!inB)o[k]=r[k];else if(!eq(r[k],bb[k]))o[k]=r[k]}}
+  return o}
+ if(Array.isArray(l)&&Array.isArray(r)){const bb=Array.isArray(b)?b:[],all=l.concat(r,bb);
+  if(all.length&&all.every(x=>isO(x)&&x.id!=null)){const idOf=x=>String(x.id),B=new Map(bb.map(x=>[idOf(x),x])),Lm=new Map(l.map(x=>[idOf(x),x])),Rm=new Map(r.map(x=>[idOf(x),x])),out=[],seen=new Set();
+   for(const x of r){const id=idOf(x);seen.add(id);const bx=B.get(id),lx=Lm.get(id);
+    if(!B.has(id)&&Lm.has(id)){if(!eq(lx,x))COLL=true;out.push(lx);continue}          /* same new id created on both sides */
+    if(B.has(id)&&!Lm.has(id)){if(eq(x,bx))continue;out.push(x);continue}              /* deleted locally */
+    out.push(lx===undefined?x:m3(bx,lx,x))}
+   for(const x of l){const id=idOf(x);if(seen.has(id))continue;if(B.has(id)&&!Rm.has(id)){if(!eq(x,B.get(id)))out.push(x);continue}out.push(x)}
+   return out}
+  const bs=new Set(bb.map(J)),add=l.filter(x=>!bs.has(J(x))),rs=new Set(r.map(J));return r.concat(add.filter(x=>!rs.has(J(x))))}
+ if(typeof l=='number'&&typeof r=='number'&&typeof b=='number'&&CNT.test(String(key||'')))return Math.max(l,r);
+ return l}
+function tryMerge(base,loc,rem){if(!base||!rem)return null;COLL=false;try{const m=m3(base,loc,rem);return COLL?null:m}catch(x){return null}}
+async function resolve409(now){try{localStorage.setItem('perp_conflict_backup',now)}catch(x){}
+ const base=last?JSON.parse(last):null,loc=JSON.parse(now),s=await call('/api/state'),m=tryMerge(base,loc,s.data);
+ ver=s.version;rev=s.rev;
+ if(m){D=m;last=J(s.data);go();toast('تم دمج تعديلك تلقائيًا مع تعديل مستخدم آخر ✔');window.__dirty()}
+ else{D=s.data;last=s.data?J(s.data):'';go();toast('عدّل مستخدم آخر نفس السجل؛ أعد إدخال آخر تغيير')}}
 async function push(){if(busy||!tk||role=='viewer')return;const now=JSON.stringify(D);if(now==last)return;busy=true;
  try{const pr=await call('/api/state','PUT',{version:ver,data:JSON.parse(now)});ver=pr.version;if(pr.rev)rev=pr.rev;last=now}
- catch(e){if(e.code==409){await pull();toast('عدّل مستخدم آخر البيانات؛ أعد إدخال آخر تغيير')}else if(e.code==401){tk='';bx.style.display='flex'}else toast('لم يتم الحفظ على السيرفر: '+e.message)}
+ catch(e){if(e.code==409){try{await resolve409(now)}catch(x){await pull();toast('عدّل مستخدم آخر البيانات؛ أعد إدخال آخر تغيير')}}else if(e.code==401){tk='';bx.style.display='flex'}else toast('لم يتم الحفظ على السيرفر: '+e.message)}
  busy=false}
 async function poll(){if(busy||pulling||!tk||JSON.stringify(D)!=last)return;pulling=true;
  try{const s=await call('/api/state?since='+encodeURIComponent(rev));if(!s.same&&JSON.stringify(D)==last){const before=window.__srNos?window.__srNos():[];ver=s.version;rev=s.rev;if(s.data&&JSON.stringify(s.data)!=last){const old=D;D=s.data;last=JSON.stringify(D);go();try{window.__srFire&&window.__srFire(before)}catch(e){}try{window.__diffNote&&window.__diffNote(old,D)}catch(e){}}}}catch(e){if(e.code==401){tk='';bx.style.display='flex'}}
