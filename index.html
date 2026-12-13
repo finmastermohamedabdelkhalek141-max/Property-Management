@@ -1534,7 +1534,6 @@ if(window.ERP_API==null)go();
 </script><script>
 /* ===== access control: users, roles, permissions ===== */
 (()=>{
-if(window.ERP_API!=null)return;
 const P=[];for(let n=2;P.length<64;n++){if(P.every(p=>n%p))P.push(n)}
 const fr=x=>((x-Math.floor(x))*4294967296)>>>0,K=P.map(p=>fr(Math.cbrt(p))),H0=P.slice(0,8).map(p=>fr(Math.sqrt(p)));
 function sha256(str){const s=unescape(encodeURIComponent(str)),l=s.length,n=((l+9+63)>>6)<<6,w=new Uint8Array(n);for(let i=0;i<l;i++)w[i]=s.charCodeAt(i);w[l]=128;const dv=new DataView(w.buffer);dv.setUint32(n-4,(l*8)>>>0);dv.setUint32(n-8,Math.floor(l*8/4294967296));
