@@ -373,7 +373,7 @@ function fTen(id){const e=id?g(D.ten,id):null;
  formPro(t('tens'),e?b('رمز المستأجر','Tenant code')+': '+(e.code||'—'):b('مستأجر جديد','New tenant'),F,SC,v=>{need(v);if(v.bprop&&!v.bunit)throw Error(b('اختر رقم الوحدة','Choose the unit number'));check(v);
   const x=e||{id:nid(D.ten)};F.forEach(f=>x[f.k]=v[f.k]);x.bprop=+v.bprop||'';x.bunit=+v.bunit||'';if(!e){x.code=nx('TN');D.ten.push(x)}},
  v=>{fu.o=units(+v.bprop);if(!fu.o.some(o=>o[0]==v.bunit))v.bunit='';try{check(v)}catch(x){v.bunit=''}})}
-function fCon(){
+function fCon(ed){
  const P=A(D.props);if(!P.length||!A(D.ten).length||!A(D.units).length){toast(t('err_need'));return}
  const F=[f2('prop','prop',{t:'select',r:1,o:P.map(p=>[p.id,nm(p)]),sec:'a'}),f2('unit','unit',{t:'select',r:1,o:[],sec:'a'}),f2('ten','ten',{t:'select',o:A(D.ten).map(x=>[x.id,nm(x)]),sec:'a'}),f2('area','area',{ro:1,sec:'a'}),f2('ud','desc',{ro:1,sec:'a'}),
   f2('start','start',{t:'date',v:today(),p:1,rq:1,sec:'b'}),f2('months','months',{t:'number',v:12,p:1,rq:1,sec:'b'}),f2('day','day',{t:'number',v:5,p:1,rq:1,sec:'b'}),f2('end','end',{ro:1,sec:'b'}),
@@ -383,8 +383,8 @@ function fCon(){
    const tf=tc.filter(x=>!D.con.some(k=>!k.del&&k.ten==x.id&&k.unit==u.id&&ACT.includes(k.st))).pop()||tc.pop();
    if(tf)v.ten=tf.id}};
  const pv=v=>{const n=+v.months||0,r=+v.rent||0,vr=+v.vat||0,sb=n*r,vt=+(sb*vr/100).toFixed(3);let e='';if(v.start&&n>0){const [y,mo,d]=v.start.split('-').map(Number);e=dt(y,mo-1+n,d-1)}v.end=e;v.csub=m(sb);v.cvat=m(vt);v.ctot=m(sb+vt)};
- const v0={prop:P[0].id,start:today(),months:12,vat:0};ch(v0);pv(v0);F.forEach(f=>{if(v0[f.k]!=null)f.v=v0[f.k]});
- form(t('con'),F,mkCon,ch,pv,[['a',b('بيانات العقد','Contract data'),'📄'],['b',b('المدة والتواريخ','Duration & dates'),'📅'],['c',b('البيانات المالية','Financials'),'💰',1]],b('عقد إيجار جديد — تاريخ النهاية والإجماليات تُحسب تلقائياً','New lease — end date and totals are calculated automatically'))}
+ const v0=ed?{prop:ed.prop,unit:ed.unit,ten:ed.ten,start:ed.start,months:ed.months,day:ed.day,rent:ed.rent,vat:ed.vat}:{prop:P[0].id,start:today(),months:12,vat:0};if(!ed)ch(v0);else{const us0=A(D.units).filter(u=>u.prop==v0.prop);F[1].o=us0.map(u=>[u.id,u.no]);const u0=g(D.units,v0.unit);if(u0){v0.area=u0.area;v0.ud=(L=='ar'?u0.descAr:u0.descEn)||''}}pv(v0);F.forEach(f=>{if(v0[f.k]!=null)f.v=v0[f.k]});
+ form(ed?t('con')+' — '+ed.no:t('con'),F,ed?(v=>window.__conReplace(ed.id,v)):mkCon,ch,pv,[['a',b('بيانات العقد','Contract data'),'📄'],['b',b('المدة والتواريخ','Duration & dates'),'📅'],['c',b('البيانات المالية','Financials'),'💰',1]],ed?b('تعديل العقد '+ed.no+' — يُعاد بناء جدول الأقساط والقيد بنفس الرقم','Edit lease '+ed.no+' — the schedule and journal entry are rebuilt under the same number'):b('عقد إيجار جديد — تاريخ النهاية والإجماليات تُحسب تلقائياً','New lease — end date and totals are calculated automatically'))}
 function fCol(){
  const cs=A(D.con).filter(c=>ACT.includes(c.st));if(!cs.length){toast(t('err_need'));return}
  const ps=[...new Set(cs.map(c=>c.prop))].map(i=>g(D.props,i));
@@ -481,7 +481,7 @@ function unitsPanel(sp){
 const vTen=()=>bar('tens','fTen()')+tb(['code','name','prop','unit','mobile','email','nid','act'],A(D.ten).map(x=>[E(x.code),E(nm(x)),E(g(D.props,x.bprop)?nm(g(D.props,x.bprop)):''),E((g(D.units,x.bunit)||{}).no||''),E(x.mobile),E(x.email),E(x.nid),btn(0,`fTen(${x.id})`,'edit')+btn(0,`delT(${x.id})`,'del','d')]));
 function vCon(){
  const C=A(D.con).slice().reverse(),sc=g(C,S.c);
- let h=bar('con','fCon()')+tb(['no','prop','unit','ten','start','end','rent','status','act'],C.map(c=>[E(c.no),E(nm(g(D.props,c.prop))),E(g(D.units,c.unit)?.no),E(nm(g(D.ten,c.ten))),c.start,c.end,m(c.rent),`<select onchange="setSt(${c.id},this.value)">${selo(CS,c.st)}</select>`,btn(0,`S.c=${c.id};go()`,'sch')]));
+ let h=bar('con','fCon()')+tb(['no','prop','unit','ten','start','end','rent','status','act'],C.map(c=>[E(c.no),E(nm(g(D.props,c.prop))),E(g(D.units,c.unit)?.no),E(nm(g(D.ten,c.ten))),c.start,c.end,m(c.rent),`<select onchange="setSt(${c.id},this.value)">${selo(CS,c.st)}</select>`,btn(0,`S.c=${c.id};go()`,'sch')+btn(0,`conEdit(${c.id})`,'edit')+btn(0,`conDel(${c.id})`,'del','d')]));
  if(sc){const R=D.sch.filter(s=>s.con==sc.id),sb=R.reduce((a,s)=>a+s.rent,0),vt=R.reduce((a,s)=>a+s.vat,0);
   h+=`<div class="bar"><h3>${t('sch')} — ${E(sc.no)}</h3><span><select id="bm" style="width:auto">${selo(PM,0)}</select> <button class="b" onclick="batch(${sc.id})">${t('batch')}</button></span></div>`+
   tb(['n','due','rent','vat','total','paid','pm','bank','ref','status'],R.map(s=>[s.no,s.due,m(s.rent),m(s.vat),m(s.rent+s.vat),m(s.paid),`<select onchange="setM(${s.id},this.value)"><option value="">—</option>${selo(PM,s.m)}</select>`,`<input value="${E(s.bank)}" onchange="g(D.sch,${s.id}).bank=this.value;save()">`,`<input value="${E(s.ref)}" onchange="g(D.sch,${s.id}).ref=this.value;save()">`,`<span class="p${ss(s)}">${lb(SS,ss(s))}</span>`]))+
@@ -724,7 +724,7 @@ function vCol(){const rows=A(D.col).slice().reverse(),un=r=>g(D.units,r.unit)?.n
  return rep('col',{title:t('col'),add:'fCol()',rows,date:r=>r.date,text:r=>[r.no,tn(r),un(r),pn(r)].join(' '),
  sels:[['prop',t('prop'),A(D.props).map(p=>[p.id,nm(p)]),r=>r.prop],['meth',t('pm'),o(PM),r=>r.meth],['ps',t('ps'),o(CP),r=>r.ps]],
  cols:[[t('no'),r=>r.no],[t('date'),r=>r.date],[t('rcpNo'),r=>r.rcp||''],[t('instNo'),r=>(r.al||[]).map(a=>(g(D.sch,a.i)||{}).no).filter(Boolean).join('، ')],[t('instDue'),r=>(r.al||[]).map(a=>(g(D.sch,a.i)||{}).due).filter(Boolean).join('، ')],[t('desc2'),r=>L=='ar'?r.da:r.de],[t('prop'),pn],[t('unit'),un],[t('ten'),tn],[t('pm'),r=>lb(PM,r.meth)],[t('amount'),r=>r.amt,'s'],[t('ps'),r=>lb(CP,r.ps)],[b('التوقيت','Timing'),r=>{const d=ad(r);return d<0?`${-d} ${t('early')}`:d==0?t('ontime'):`${d} ${t('late')}`}]],
- act:r=>btn(0,`vchr(${r.id})`,'vch'),
+ act:r=>btn(0,`vchr(${r.id})`,'vch')+btn(0,`colEdit(${r.id})`,'edit')+btn(0,`colDel(${r.id})`,'del','d'),
  kpi:rows=>{const T0=rows.reduce((s2,r)=>s2+r.amt,0),al=rows.flatMap(r=>r.al),on=al.filter(a=>a.d<=0).length;return[[b('إجمالي المحصّل','Total collected'),T0],[b('عدد السندات','Receipts'),rows.length],[b('متوسط السند','Average receipt'),rows.length?T0/rows.length:0],[b('نسبة السداد في الموعد','On-time rate'),al.length?(on/al.length*100).toFixed(1)+'%':'—'],[b('متوسط التأخير (يوم)','Avg days late'),al.length?(al.reduce((s2,a)=>s2+a.d,0)/al.length).toFixed(1):'—'],[b('دفعات مقدمة','Advance payments'),rows.filter(r=>r.ps==2).reduce((s2,r)=>s2+r.amt,0)]]},
  charts:rows=>[[b('حسب طريقة الدفع','By method'),grp(rows,r=>lb(PM,r.meth),r=>r.amt)],[b('حسب العقار','By property'),grp(rows,pn,r=>r.amt,6)],[b('أعلى المستأجرين','Top tenants'),grp(rows,tn,r=>r.amt,6)],[b('شهريًا','Monthly'),grp(rows,r=>mon(r.date),r=>r.amt,12,1)]]})}
 function vAcr(){const cons=A(D.con),td=today(),n30=new Date(Date.now()+30*864e5).toISOString().slice(0,10);
@@ -1069,7 +1069,7 @@ function conDetail(c){const R=D.sch.filter(s=>s.con==c.id),p=g(D.props,c.prop),u
  +grid([`<input type="checkbox" style="width:auto" ${all?'checked':''} onchange="pickAll(${c.id},this.checked)">`,...['n','due','rent','vat','total','paid','pm','bank','ref','status'].map(k=>t(k))],R.map(s=>`<tr><td><input type="checkbox" style="width:auto" ${PICK.has(s.id)?'checked':''} onchange="pickRow(${s.id},this.checked)">`+[s.no,s.due,m(s.rent),m(s.vat),m(s.rent+s.vat),m(s.paid),`<select onchange="setM(${s.id},this.value)"><option value="">—</option>${selo(PM,s.m)}</select>`,`<input value="${E(s.bank)}" onchange="g(D.sch,${s.id}).bank=this.value;save()">`,`<input value="${E(s.ref)}" onchange="g(D.sch,${s.id}).ref=this.value;save()">`,`<span class="p${ss(s)}">${lb(SS,ss(s))}</span>`].map(x=>`<td>${x}`).join('')))
  +`<p class="tot">${t('sub')}: ${m(sum(s=>s.rent))} | ${t('vat')}: ${m(sum(s=>s.vat))} | ${t('grand')}: ${m(tot)}</p><p class="mu">${t('hist')}: ${c.hist.map(x=>`${x[0]} ${x[1]==null?'':lb(CS,x[1])+' → '}${lb(CS,x[2])}`).join(' · ')}</p><p><button class="b" style="padding:10px 40px" onclick="saveSch()">${t('save')}</button></p>`}
 VIEWS.con=function(){const C=A(D.con).slice().reverse(),sc=g(C,S.c);
- return bar('con','fCon()')+tb(['no','prop','unit','ten','start','end','rent','status','act'],C.map(c=>[`<a href="#" onclick="openCon(${c.id});return false"><b>${E(c.no)}</b></a>`,E(nm(g(D.props,c.prop))),E(g(D.units,c.unit)?.no),E(nm(g(D.ten,c.ten))),c.start,c.end,m(c.rent),`<select onchange="setSt(${c.id},this.value)">${selo(CS,c.st)}</select>`,btn(0,`openCon(${c.id})`,'sch')]))+(sc?conDetail(sc):'')};
+ return bar('con','fCon()')+tb(['no','prop','unit','ten','start','end','rent','status','act'],C.map(c=>[`<a href="#" onclick="openCon(${c.id});return false"><b>${E(c.no)}</b></a>`,E(nm(g(D.props,c.prop))),E(g(D.units,c.unit)?.no),E(nm(g(D.ten,c.ten))),c.start,c.end,m(c.rent),`<select onchange="setSt(${c.id},this.value)">${selo(CS,c.st)}</select>`,btn(0,`openCon(${c.id})`,'sch')+btn(0,`conEdit(${c.id})`,'edit')+btn(0,`conDel(${c.id})`,'del','d')]))+(sc?conDetail(sc):'')};
 /* ===== linked records: deposits & expenses per building / unit / contract ===== */
 Object.assign(T,{rlt:['السجلات المرتبطة — حركات الإيداع والمصروفات','Linked Records — Deposits & Expenses']});
 S.rl={ty:[],from:'',to:'',prop:'',unit:'',con:'',ten:'',open:0,sel:''};
@@ -1570,7 +1570,7 @@ const cv=a=>()=>can(V,a);
 def('crud fTen fAcc fAccE fCc fCc2 fJe fPay fReg fSub fSup fCSub saveDr addDr gen pasteImp setSt archP showU setM batch stReg saveSch applyPay setBud coaRen jpaySave jsv fRef xsv',cv('w'));
 def('delP delU delT delReg delCSub delSup delAcc delCc',cv('d'));
 def('jact billApv chqAct cnRefund vatSet clr stDo stUndo',cv('a'));
-def('fCon',()=>can('con','w'));def('srUpd srStaff srSet srMove srCfg srSample srExp srQNew',cv('w'));def('fCol',()=>can('col','w'));def('fExp',()=>can('exp','w'));
+def('colEdit conEdit',cv('w'));def('colDel conDel',cv('d'));def('fCon',()=>can('con','w'));def('srUpd srStaff srSet srMove srCfg srSample srExp srQNew',cv('w'));def('fCol',()=>can('col','w'));def('fExp',()=>can('exp','w'));
 def('openJe setLock migDef closeYear',()=>cg('lock'));
 def('sample rst',()=>cg('sample'));
 def('backup restore',()=>cg('bak'));
@@ -5690,6 +5690,90 @@ const wrap=(fn,p,lf)=>{const f=window[fn];if(typeof f!='function')return;window[
   try{if(r&&!was&&r.del&&release(p,list,r)){try{save()}catch(e){}go();toast(b('تم تحرير الرقم '+code+' وسيأخذه السجل القادم','Number '+code+' released — the next record will take it'))}}catch(e){console.error(e)}return out}};
 wrap('delT','TN',()=>D.ten);wrap('delP','PR',()=>D.props);wrap('delSup','SUP',()=>D.sups);
 window.__relNo=release;
+})();
+</script>
+<script>
+/* ===== Edit & delete: contracts and collections (permission-controlled: Add/Edit = "w", Delete = "d") ===== */
+(()=>{
+const lockErr=d=>D.lock&&d&&d<=D.lock?b('الفترة مقفلة حتى '+D.lock+' — لا يمكن التعديل أو الحذف','Period locked up to '+D.lock+' — cannot edit or delete'):'';
+const numOf=(s,p)=>{const m=String(s||'').match(new RegExp('^'+p+'-(\\d+)$'));return m?+m[1]:null};
+const docKey=s=>{const m=String(s||'').match(/^([A-Z]+)-(\d{4})-(\d+)$/);return m?['D'+m[1]+m[2],+m[3]]:null};
+const addTo=(R,key,n)=>{if(key&&n!=null&&n>=0)(R[key]=R[key]||new Set()).add(n)};
+/* Hand numbers back: a counter only steps down while it points at a number that was just removed, so numbers that are still used elsewhere are never reused. */
+const giveBack=R=>Object.keys(R).forEach(k=>{let c=D.n[k]||0;while(c>0&&R[k].has(c))c--;D.n[k]=c});
+const jeNums=(R,js)=>js.forEach(j=>{addTo(R,'JV',numOf(j.no,'JV'));const d=docKey(j.docNo);if(d)addTo(R,d[0],d[1])});
+const reconHit=js=>js.some(j=>Object.keys(D.recon||{}).some(k=>k.indexOf(j.id+':')==0));
+const tx=s=>{const sn=JSON.stringify(D);try{return s()}catch(e){D=JSON.parse(sn);save();throw e}};
+const rmJe=js=>js.forEach(j=>{const i=D.je.indexOf(j);if(i>=0)D.je.splice(i,1)});
+const jeOf=(pred)=>D.je.filter(pred);
+
+/* ---------- collections ---------- */
+window.colDel=function(id){
+ const k=g(D.col,id);if(!k)return;
+ const js=jeOf(j=>j.id==k.je||(j.lk&&j.lk.col==k.id));const jr=g(D.je,(g(D.je,k.je)||{}).rev);if(jr&&!js.includes(jr))js.push(jr);
+ const e=js.map(j=>lockErr(j.date)).find(Boolean)||lockErr(k.date);if(e)return toast(e);
+ if(reconHit(js))return toast(b('هذا التحصيل مطابق بنكيًا — ألغِ المطابقة من شاشة التسوية أولًا','This collection is bank-reconciled — un-match it in the reconciliation screen first'));
+ const tn=nm(g(D.ten,k.ten)),no=k.rcp||k.no;
+ if(!confirm(b(`حذف التحصيل ${no} (${tn}) بمبلغ ${m(k.amt)}؟\nسيُحذف قيده المحاسبي وتعود الأقساط المرتبطة كما كانت قبله${k.rvd?'.':'.'}\nوإن كان آخر تحصيل يُعاد استخدام رقمه في التحصيل القادم.\nلا يمكن التراجع.`,`Delete collection ${no} (${tn}) for ${m(k.amt)}?\nIts journal entry is removed and the linked installments return to how they were.\nIf it is the latest collection its number is reused by the next one.\nThis cannot be undone.`)))return;
+ tx(()=>{const R={};
+  if(!k.rvd)(k.al||[]).forEach(a=>{const s=g(D.sch,a.i);if(!s)return;s.paid=+Math.max(0,s.paid-a.a).toFixed(3);if(s.paid<=.0004){s.paid=0;if(+k.meth==0&&!k.ref&&numOf(s.ref,'CSH')!=null)addTo(R,'CSH',numOf(s.ref,'CSH'));if(s.ref===k.ref||numOf(s.ref,'CSH')!=null)s.ref='';if(s.bank===k.bank)s.bank='';s.m=null}});
+  rmJe(js);jeNums(R,js);
+  D.col.splice(D.col.indexOf(k),1);addTo(R,'RC',numOf(k.no,'RC'));
+  [k.docNo,k.rcp].forEach(x=>{const d=docKey(x);if(d)addTo(R,d[0],d[1])});
+  giveBack(R);
+  try{lg_('delete','collection '+no+' '+k.amt)}catch(x){}try{aud('col-delete',no+' '+k.amt)}catch(x){}
+  save()});
+ go();toast(b('تم حذف التحصيل '+no,'Collection '+no+' deleted'))};
+
+window.colEdit=function(id){
+ const k=g(D.col,id);if(!k)return;
+ if(k.rvd)return toast(b('هذا التحصيل معكوس ولا يمكن تعديله','This collection is reversed and cannot be edited'));
+ const F=[f2('meth','pm',{t:'select',o:o(PM),v:k.meth,sec:'a'}),f2('ref','ref',{v:k.ref||'',sec:'a'}),f2('bank','bank',{v:k.bank||'',sec:'a'}),f2('notes','notes',{v:k.notes||'',w:1,sec:'a'}),
+  f2('dAr','dAr',{t:'memo',w:1,v:k.da||'',sec:'b'}),f2('dEn','dEn',{t:'memo',w:1,v:k.de||'',sec:'b'})];
+ form(t('col')+' — '+(k.rcp||k.no),F,v=>{
+  k.meth=+v.meth;k.ref=v.ref;k.bank=v.bank;k.notes=v.notes;k.da=v.dAr;k.de=v.dEn;
+  const j=g(D.je,k.je);if(j){j.da=k.da;j.de=k.de}
+  (k.al||[]).forEach(a=>{const s=g(D.sch,a.i);if(s){s.m=k.meth;if(v.ref)s.ref=v.ref;if(v.bank)s.bank=v.bank}});
+  try{lg_('edit','collection '+(k.rcp||k.no))}catch(x){}try{aud('col-edit',k.rcp||k.no)}catch(x){}save();toast(b('تم تعديل التحصيل','Collection updated'))},null,null,
+  [['a',b('طريقة الدفع والمرجع','Payment method & reference'),'💵'],['b',b('البيان','Description'),'📝',1]],
+  b('لتغيير المبلغ أو التاريخ أو المستأجر: احذف التحصيل وأعد تسجيله (يأخذ نفس الرقم إن كان الأخير).','To change the amount, date or tenant: delete the collection and enter it again (it takes the same number if it is the latest).'))};
+
+/* a creation stamp lets the e-mail automation tell a re-entered collection from the one that was deleted */
+const _mk=mkCol;mkCol=function(){const k=_mk.apply(this,arguments);if(k&&!k.ts)k.ts=Date.now();return k};
+
+/* ---------- contracts ---------- */
+function conBlock(c){
+ if(D.col.some(k=>k.con==c.id))return b('عليه تحصيلات — احذفها أولًا من شاشة حركة الإيداعات','This contract has collections — delete them first in the Collections screen');
+ if((D.reg||[]).some(r=>r.con==c.id))return b('عليه سجلات مرتبطة (صيانة / تأمين / شيكات) — احذفها أولًا من شاشة السجلات','It has linked records (maintenance / deposit / cheques) — delete them first in the Records screen');
+ const js=conJe(c);if(js.some(j=>j.cb!='System'))return b('عليه قيود يدوية مرتبطة ولا يمكن حذفه','It has manual journal entries linked to it');
+ const e=js.map(j=>lockErr(j.date)).find(Boolean)||lockErr(c.start);if(e)return e;
+ if(reconHit(js))return b('قيود العقد مطابقة بنكيًا','The contract entries are bank-reconciled');
+ return ''}
+const conJe=c=>jeOf(j=>j.id==c.je||(j.lk&&j.lk.con==c.id));
+function conRemove(c,keepNo){
+ const R={},js=conJe(c);
+ rmJe(js);jeNums(R,js);
+ for(let i=D.sch.length-1;i>=0;i--)if(D.sch[i].con==c.id)D.sch.splice(i,1);
+ D.con.splice(D.con.indexOf(c),1);
+ const u=g(D.units,c.unit);if(u&&u.st==1&&!D.con.some(x=>!x.del&&x.unit==c.unit&&ACT.includes(x.st)))u.st=0;
+ if(!keepNo)addTo(R,'C',numOf(c.no,'C'));
+ const d=docKey(c.docNo);if(d)addTo(R,d[0],d[1]);
+ giveBack(R)}
+window.conDel=function(id){
+ const c=g(D.con,id);if(!c)return;const e=conBlock(c);if(e)return toast(e);
+ if(!confirm(b(`حذف العقد ${c.no}؟\nسيُحذف جدول أقساطه وقيوده المحاسبية وتعود الوحدة شاغرة.\nوإن كان آخر عقد يُعاد استخدام رقمه في العقد القادم.\nلا يمكن التراجع.`,`Delete lease ${c.no}?\nIts installment schedule and journal entries are removed and the unit becomes vacant.\nIf it is the latest lease its number is reused by the next one.\nThis cannot be undone.`)))return;
+ tx(()=>{conRemove(c,false);try{lg_('delete','contract '+c.no)}catch(x){}try{aud('con-delete',c.no)}catch(x){}save()});
+ go();toast(b('تم حذف العقد '+c.no,'Lease '+c.no+' deleted'))};
+window.conEdit=function(id){
+ const c=g(D.con,id);if(!c)return;const e=conBlock(c);if(e)return toast(e);
+ if(c.st!=1)return toast(b('يمكن تعديل العقد النشط فقط','Only an active lease can be edited'));
+ fCon(c)};
+window.__conReplace=function(id,v){
+ const c=g(D.con,id);if(!c)throw Error('not found');const e=conBlock(c);if(e)throw Error(e);
+ const keep=D.n.C||0,no=numOf(c.no,'C');
+ tx(()=>{conRemove(c,true);D.n.C=(no||keep)-1;const c2=mkCon(v);D.n.C=Math.max(keep,numOf(c2.no,'C')||0);
+  try{lg_('edit','contract '+c2.no)}catch(x){}try{aud('con-edit',c2.no)}catch(x){}save()});
+ toast(b('تم تعديل العقد وإعادة بناء جدول الأقساط','Lease updated and the schedule rebuilt'))};
 })();
 </script>
 <script>
