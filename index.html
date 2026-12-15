@@ -5803,7 +5803,13 @@ window.bsubId=function(meth,bank){if(+meth!=2)return 0;const i=bidx(bank);if(i<0
 window.bsubArr=function(meth,bank){const id=bsubId(meth,bank);return id?[id]:[]};
 /* the bank list that drops down in every "Bank" cell */
 function dl(){let d=document.getElementById('omBanks');if(!d){d=document.createElement('datalist');d.id='omBanks';document.body.appendChild(d)}const k=L;if(d.dataset.l!==k){d.dataset.l=k;d.innerHTML=BANKS.map((x,i)=>`<option value="${E(x[k=='ar'?0:1])}"><option value="${E(trw(i))}">`).join('')}}
-function seedBanks(){if(!D||D.bkSeed||!Array.isArray(D.subs)||!D.acc||!D.acc.length)return;try{ensureAcc()}catch(e){}if(!accOf('bnk'))return;BANKS.forEach(x=>bsubId(2,x[0]));D.bkSeed=1;try{save()}catch(e){}}
+function seedBanks(){if(!D||(D.bkSeed&&D.bkMerge)||!Array.isArray(D.subs)||!D.acc||!D.acc.length)return;try{ensureAcc()}catch(e){}if(!accOf('bnk'))return;
+ let ch=0;if(!D.bkSeed){BANKS.forEach(x=>bsubId(2,x[0]));D.bkSeed=1;ch=1}
+ if(!D.bkMerge){/* banks that used to sit under Cash & Bank (1100) move to the single bank list under Bank (1120): entries are re-pointed, the duplicate is removed */
+  D.subs.filter(x=>x.acc=='cash').forEach(o=>{const i=BANKS.findIndex(B=>nz(B[0])==nz(o.nameAr)||nz(B[1])==nz(o.nameEn));if(i<0)return;const nw=bsubId(2,BANKS[i][0]);if(!nw||nw==o.id)return;
+   D.je.forEach(j=>j.lines.forEach(l=>{if(l[10]==o.id)l[10]=nw}));D.subs.splice(D.subs.indexOf(o),1)});
+  D.bkMerge=1;ch=1}
+ if(ch){try{save()}catch(e){}}}
 const _g=go;go=function(){const r=_g.apply(this,arguments);try{dl();seedBanks()}catch(e){}return r};
 const _mk=mkCol;mkCol=function(v){return _mk.call(this,pmNorm(v))};
 try{dl()}catch(e){}
