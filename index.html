@@ -297,11 +297,11 @@ function mkCol(v){
  if(amt>sc.reduce((a,s)=>a+rem(s),0)+.0005)throw Error(t('err_over'));
  const out=outst(c.id,v.date),pl=planCol(c,amt,v.pick),rcp=v.rcp||dno('RCP',v.date);let left=amt;const al=[];
  for(const s of sc){if(v.pick&&!(v.pick[s.id]>0))continue;const r=rem(s);if(left<=.0004)break;if(r<=0)continue;const a=Math.min(r,left,v.pick?v.pick[s.id]:Infinity);s.paid=+(s.paid+a).toFixed(3);left=+(left-a).toFixed(3);
-  s.m=+v.meth;s.bank=v.bank||s.bank;s.ref=v.ref||s.ref||(+v.meth==0?nx('CSH'):+v.meth==2?nx('TRF'):'');al.push({i:s.id,a,d:Math.round((Date.parse(v.date)-Date.parse(s.due))/864e5)})}
+  s.m=+v.meth;s.bank=v.bank||s.bank;s.ref=v.ref||s.ref||(+v.meth==0?nx('CSH'):+v.meth==2&&!v.nb?nx('TRF'):'');if(+v.meth==2&&v.nb)s.nb=1;else delete s.nb;al.push({i:s.id,a,d:Math.round((Date.parse(v.date)-Date.parse(s.due))/864e5)})}
  const ps=out>.0005?(amt>out+.0005?2:amt>=out-.0005?0:1):2,u=g(D.units,c.unit),mi=+g(D.sch,al[0].i).due.slice(5,7)-1;
  const da=v.da||colDesc(pl,u,v.type,v.date,amt,rcp,'ar',v.ref);
  const de=v.de||colDesc(pl,u,v.type,v.date,amt,rcp,'en',v.ref);
- const k={id:nid(D.col),no:nx('RC'),date:v.date,type:+v.type,prop:c.prop,unit:u.id,con:c.id,ten:c.ten,out,amt,ps,meth:+v.meth,bank:v.bank||'',ref:v.ref||(+v.meth==2?(g(D.sch,al[0].i)||{}).ref||'':''),da,de,notes:v.notes||'',al,inst:pl.map(p=>({no:p.s.no,due:p.s.due,a:p.a,full:p.after>=p.tot-.0005}))};
+ const k={id:nid(D.col),no:nx('RC'),date:v.date,type:+v.type,prop:c.prop,unit:u.id,con:c.id,ten:c.ten,out,amt,ps,meth:+v.meth,bank:v.bank||'',ref:v.ref||(+v.meth==2&&!v.nb?(g(D.sch,al[0].i)||{}).ref||'':''),nb:+v.meth==2&&v.nb?1:0,da,de,notes:v.notes||'',al,inst:pl.map(p=>({no:p.s.no,due:p.s.due,a:p.a,full:p.after>=p.tot-.0005}))};
  k.docNo=dno('COL',v.date);k.rcp=rcp;const av=al.length?al.reduce((z,a)=>z+a.d,0)/al.length:0,dm=[c.prop,u.id,c.ten,c.id,'',pcc(c.prop),''];
  k.je=post(v.date,da,de,[['cash',amt,0,...dm,...bsubArr(+v.meth,v.bank)],['rec',0,amt,...dm]],'RC'+k.id,{auto:1,stype:+v.type==0?4:5,sid:k.id,docType:'COL',docNo:k.docNo,ref:k.rcp,lk:{prop:c.prop,unit:u.id,ten:c.ten,con:c.id,col:k.id,rcp:k.rcp},an:{dbd:Math.max(0,Math.round(-av)),dad:Math.max(0,Math.round(av)),perf:perf(Math.round(av))}});D.col.push(k);return k}
 function mkExp(v){
@@ -428,8 +428,8 @@ function delT(i){if(D.con.some(c=>!c.del&&c.ten==i&&ACT.includes(c.st))){toast(t
 function setSt(i,val){const c=g(D.con,i);val=+val;
  if(ACT.includes(val)&&!ACT.includes(c.st)&&D.con.some(x=>x!=c&&!x.del&&x.unit==c.unit&&ACT.includes(x.st))){toast(t('err_active'));go();return}
  c.hist.push([today(),c.st,val]);c.st=val;const u=g(D.units,c.unit);if(u&&val!=0)u.st=val==1?1:ACT.includes(val)?4:0;go()}
-function setM(i,val){const s=g(D.sch,i),p=pmParse(val);s.m=p.m;if(p.bank)s.bank=p.bank;if(s.m!=0&&/^CSH/.test(s.ref))s.ref='';if(s.m!=2&&/^TRF/.test(s.ref))s.ref='';if(s.m==0&&!s.ref)s.ref=nx('CSH');if(s.m==2&&!s.ref)s.ref=nx('TRF');go()}
-function batch(c){const p=pmParse($('#bm').value),mth=p.m;D.sch.filter(s=>s.con==c).forEach(s=>{s.m=mth;if(p.bank)s.bank=p.bank;if(mth==0){if(!s.ref)s.ref=nx('CSH')}else if(/^CSH/.test(s.ref))s.ref='';if(mth==2){if(!s.ref)s.ref=nx('TRF')}else if(/^TRF/.test(s.ref))s.ref=''});go()}
+function setM(i,val){const s=g(D.sch,i),p=pmParse(val);s.m=p.m;if(p.bank)s.bank=p.bank;if(p.nb)s.nb=1;else delete s.nb;if(s.m!=0&&/^CSH/.test(s.ref))s.ref='';if((s.m!=2||p.nb)&&/^TRF/.test(s.ref))s.ref='';if(s.m==0&&!s.ref)s.ref=nx('CSH');if(s.m==2&&!p.nb&&!s.ref)s.ref=nx('TRF');go()}
+function batch(c){const p=pmParse($('#bm').value),mth=p.m;D.sch.filter(s=>s.con==c).forEach(s=>{s.m=mth;if(p.bank)s.bank=p.bank;if(p.nb)s.nb=1;else delete s.nb;if(mth==0){if(!s.ref)s.ref=nx('CSH')}else if(/^CSH/.test(s.ref))s.ref='';if(mth==2&&!p.nb){if(!s.ref)s.ref=nx('TRF')}else if(/^TRF/.test(s.ref))s.ref=''});go()}
 function lg(){L=L=='ar'?'en':'ar';try{localStorage.setItem('perpL',L)}catch(e){}go()}
 function rst(){if(!S.rc){S.rc=1;toast(t('rc'));return}S.rc=0;D={props:[],units:[],ten:[],con:[],sch:[],col:[],exp:[],je:[],n:{}};S.p=S.c=null;go()}
 function vchr(i){const k=g(D.col,i),j=g(D.je,k.je),u=g(D.units,k.unit);
@@ -484,7 +484,7 @@ function vCon(){
  let h=bar('con','fCon()')+tb(['no','prop','unit','ten','start','end','rent','status','act'],C.map(c=>[E(c.no),E(nm(g(D.props,c.prop))),E(g(D.units,c.unit)?.no),E(nm(g(D.ten,c.ten))),c.start,c.end,m(c.rent),`<select onchange="setSt(${c.id},this.value)">${selo(CS,c.st)}</select>`,btn(0,`S.c=${c.id};go()`,'sch')+btn(0,`conEdit(${c.id})`,'edit')+btn(0,`conDel(${c.id})`,'del','d')]));
  if(sc){const R=D.sch.filter(s=>s.con==sc.id),sb=R.reduce((a,s)=>a+s.rent,0),vt=R.reduce((a,s)=>a+s.vat,0);
   h+=`<div class="bar"><h3>${t('sch')} — ${E(sc.no)}</h3><span><select id="bm" style="width:auto">${pmOpts('0')}</select> <button class="b" onclick="batch(${sc.id})">${t('batch')}</button></span></div>`+
-  tb(['n','due','rent','vat','total','paid','pm','bank','ref','status'],R.map(s=>[s.no,s.due,m(s.rent),m(s.vat),m(s.rent+s.vat),m(s.paid),`<select onchange="setM(${s.id},this.value)"><option value="">—</option>${pmOpts(pmCur(s.m,s.bank))}</select>`,`<input list="omBanks" value="${E(s.bank)}" onchange="g(D.sch,${s.id}).bank=this.value;save()">`,`<input value="${E(s.ref)}" onchange="g(D.sch,${s.id}).ref=this.value;save()">`,`<span class="p${ss(s)}">${lb(SS,ss(s))}</span>`]))+
+  tb(['n','due','rent','vat','total','paid','pm','bank','ref','status'],R.map(s=>[s.no,s.due,m(s.rent),m(s.vat),m(s.rent+s.vat),m(s.paid),`<select onchange="setM(${s.id},this.value)"><option value="">—</option>${pmOpts(pmCur(s.m,s.bank,s.nb))}</select>`,`<input list="omBanks" value="${E(s.bank)}" onchange="bankIn(${s.id},this)">`,`<input value="${E(s.ref)}" onchange="g(D.sch,${s.id}).ref=this.value;save()">`,`<span class="p${ss(s)}">${lb(SS,ss(s))}</span>`]))+
   `<p class="tot">${t('sub')}: ${m(sb)} | ${t('vat')}: ${m(vt)} | ${t('grand')}: ${m(sb+vt)}</p><p class="mu">${t('hist')}: ${sc.hist.map(x=>`${x[0]} ${x[1]==null?'':lb(CS,x[1])+' → '}${lb(CS,x[2])}`).join(' · ')}</p>`}
  return h}
 /* ---------- report engine ---------- */
@@ -1055,10 +1055,10 @@ const PICK=new Set();
 function openCon(i){S.c=i;PICK.clear();go()}
 function pickRow(i,on){on?PICK.add(i):PICK.delete(i);go()}
 function pickAll(c,on){PICK.clear();if(on)D.sch.filter(s=>s.con==c).forEach(s=>PICK.add(s.id));go()}
-function applyPay(c,all){const mv=$('#bm').value,bk=$('#bb').value.trim(),R=D.sch.filter(s=>s.con==c&&(all||PICK.has(s.id)));
+function applyPay(c,all){let mv=$('#bm').value,bk=$('#bb').value.trim();{const q=bankTr(bk);if(q>=0){bk='';if(mv==='')mv='2:'+q}}const R=D.sch.filter(s=>s.con==c&&(all||PICK.has(s.id)));
  if(!R.length){toast(b('حدد دفعة واحدة على الأقل','Select at least one installment'));return}
  if(mv===''&&!bk){toast(b('اختر طريقة الدفع أو اكتب البنك','Choose a method or enter a bank'));return}
- const pp=pmParse(mv);R.forEach(s=>{if(mv!==''){s.m=pp.m;if(pp.bank)s.bank=pp.bank;if(s.m==0){if(!s.ref)s.ref=nx('CSH')}else if(/^CSH/.test(s.ref))s.ref='';if(s.m==2){if(!s.ref)s.ref=nx('TRF')}else if(/^TRF/.test(s.ref))s.ref=''}if(bk)s.bank=bk});go();toast(b('تم التطبيق على ','Applied to ')+R.length)}
+ const pp=pmParse(mv);R.forEach(s=>{if(mv!==''){s.m=pp.m;if(pp.bank)s.bank=pp.bank;if(pp.nb)s.nb=1;else delete s.nb;if(s.m==0){if(!s.ref)s.ref=nx('CSH')}else if(/^CSH/.test(s.ref))s.ref='';if(s.m==2&&!pp.nb){if(!s.ref)s.ref=nx('TRF')}else if(/^TRF/.test(s.ref))s.ref=''}if(bk)s.bank=bk});go();toast(b('تم التطبيق على ','Applied to ')+R.length)}
 function saveSch(){S.c=null;PICK.clear();save();go();toast(b('تم حفظ جدول الإيجار','Rent schedule saved'))}
 function conDetail(c){const R=D.sch.filter(s=>s.con==c.id),p=g(D.props,c.prop),u=g(D.units,c.unit)||{},tn=g(D.ten,c.ten)||{},sum=f=>R.reduce((a,s)=>a+f(s),0),tot=sum(s=>s.rent+s.vat),paid=sum(s=>s.paid);
  const info=[[b('رقم العقد','Contract no.'),c.no],[b('الحالة','Status'),lb(CS,c.st)],[t('prop'),p?nm(p):''],[t('unit'),u.no],[b('المساحة','Area'),u.area],[b('وصف الوحدة','Description'),L=='ar'?u.descAr:u.descEn],[t('ten'),nm(tn)],[b('الرقم المدني','Civil ID'),tn.nid],[b('الجوال','Mobile'),tn.mobile],[b('البداية','Start'),c.start],[b('النهاية','End'),c.end],[b('المدة (شهر)','Months'),c.months],[b('يوم الاستحقاق','Due day'),c.day],[b('الإيجار الشهري','Monthly rent'),m(c.rent)],[b('نسبة الضريبة %','VAT %'),c.vat],[b('إجمالي العقد','Contract total'),m(tot)],[b('المدفوع','Paid'),m(paid)],[b('المتبقي','Remaining'),m(tot-paid)]];
@@ -1066,7 +1066,7 @@ function conDetail(c){const R=D.sch.filter(s=>s.con==c.id),p=g(D.props,c.prop),u
  return `<div class="bar"><h3>${b('تفاصيل العقد','Contract details')} — ${E(c.no)}</h3><span><button class="b s" onclick="window.print()">${b('طباعة','Print')}</button> <button class="b s" onclick="openCon(null)">${b('إغلاق','Close')}</button></span></div>
  <div class="info">${info.map(x=>`<div><span>${x[0]}</span><b>${E(x[1]??'—')||'—'}</b></div>`).join('')}</div>
  <div class="bar"><h3>${t('sch')}</h3><span class="tools"><select id="bm"><option value="">${b('طريقة الدفع…','Method…')}</option>${pmOpts('')}</select><input id="bb" list="omBanks" placeholder="${t('bank')}"><button class="b" onclick="applyPay(${c.id})">${b('تطبيق على المحدد','Apply to selected')} (${PICK.size})</button><button class="b s" onclick="applyPay(${c.id},1)">${t('batch')}</button></span></div>`
- +grid([`<input type="checkbox" style="width:auto" ${all?'checked':''} onchange="pickAll(${c.id},this.checked)">`,...['n','due','rent','vat','total','paid','pm','bank','ref','status'].map(k=>t(k))],R.map(s=>`<tr><td><input type="checkbox" style="width:auto" ${PICK.has(s.id)?'checked':''} onchange="pickRow(${s.id},this.checked)">`+[s.no,s.due,m(s.rent),m(s.vat),m(s.rent+s.vat),m(s.paid),`<select onchange="setM(${s.id},this.value)"><option value="">—</option>${pmOpts(pmCur(s.m,s.bank))}</select>`,`<input list="omBanks" value="${E(s.bank)}" onchange="g(D.sch,${s.id}).bank=this.value;save()">`,`<input value="${E(s.ref)}" onchange="g(D.sch,${s.id}).ref=this.value;save()">`,`<span class="p${ss(s)}">${lb(SS,ss(s))}</span>`].map(x=>`<td>${x}`).join('')))
+ +grid([`<input type="checkbox" style="width:auto" ${all?'checked':''} onchange="pickAll(${c.id},this.checked)">`,...['n','due','rent','vat','total','paid','pm','bank','ref','status'].map(k=>t(k))],R.map(s=>`<tr><td><input type="checkbox" style="width:auto" ${PICK.has(s.id)?'checked':''} onchange="pickRow(${s.id},this.checked)">`+[s.no,s.due,m(s.rent),m(s.vat),m(s.rent+s.vat),m(s.paid),`<select onchange="setM(${s.id},this.value)"><option value="">—</option>${pmOpts(pmCur(s.m,s.bank,s.nb))}</select>`,`<input list="omBanks" value="${E(s.bank)}" onchange="bankIn(${s.id},this)">`,`<input value="${E(s.ref)}" onchange="g(D.sch,${s.id}).ref=this.value;save()">`,`<span class="p${ss(s)}">${lb(SS,ss(s))}</span>`].map(x=>`<td>${x}`).join('')))
  +`<p class="tot">${t('sub')}: ${m(sum(s=>s.rent))} | ${t('vat')}: ${m(sum(s=>s.vat))} | ${t('grand')}: ${m(tot)}</p><p class="mu">${t('hist')}: ${c.hist.map(x=>`${x[0]} ${x[1]==null?'':lb(CS,x[1])+' → '}${lb(CS,x[2])}`).join(' · ')}</p><p><button class="b" style="padding:10px 40px" onclick="saveSch()">${t('save')}</button></p>`}
 VIEWS.con=function(){const C=A(D.con).slice().reverse(),sc=g(C,S.c);
  return bar('con','fCon()')+tb(['no','prop','unit','ten','start','end','rent','status','act'],C.map(c=>[`<a href="#" onclick="openCon(${c.id});return false"><b>${E(c.no)}</b></a>`,E(nm(g(D.props,c.prop))),E(g(D.units,c.unit)?.no),E(nm(g(D.ten,c.ten))),c.start,c.end,m(c.rent),`<select onchange="setSt(${c.id},this.value)">${selo(CS,c.st)}</select>`,btn(0,`openCon(${c.id})`,'sch')+btn(0,`conEdit(${c.id})`,'edit')+btn(0,`conDel(${c.id})`,'del','d')]))+(sc?conDetail(sc):'')};
@@ -5728,12 +5728,12 @@ window.colDel=function(id){
 window.colEdit=function(id){
  const k=g(D.col,id);if(!k)return;
  if(k.rvd)return toast(b('هذا التحصيل معكوس ولا يمكن تعديله','This collection is reversed and cannot be edited'));
- const F=[f2('meth','pm',{t:'select',o:pmF(),v:pmCur(k.meth,k.bank),sec:'a'}),f2('ref','ref',{v:k.ref||'',sec:'a'}),f2('bank','bank',{v:k.bank||'',sec:'a'}),f2('notes','notes',{v:k.notes||'',w:1,sec:'a'}),
+ const F=[f2('meth','pm',{t:'select',o:pmF(),v:pmCur(k.meth,k.bank,k.nb),sec:'a'}),f2('ref','ref',{v:k.ref||'',sec:'a'}),f2('bank','bank',{v:k.bank||'',sec:'a'}),f2('notes','notes',{v:k.notes||'',w:1,sec:'a'}),
   f2('dAr','dAr',{t:'memo',w:1,v:k.da||'',sec:'b'}),f2('dEn','dEn',{t:'memo',w:1,v:k.de||'',sec:'b'})];
  form(t('col')+' — '+(k.rcp||k.no),F,v=>{
-  const oldM=k.meth,pp=pmParse(v.meth);k.meth=pp.m==null?0:pp.m;k.ref=v.ref;k.bank=pp.bank||v.bank;if(k.meth==2&&!k.ref)k.ref=nx('TRF');k.notes=v.notes;k.da=v.dAr;k.de=v.dEn;
+  const oldM=k.meth,pp=pmParse(v.meth);k.meth=pp.m==null?0:pp.m;k.ref=v.ref;k.bank=pp.bank||v.bank;if(pp.nb&&k.meth==2)k.nb=1;else delete k.nb;if(k.meth==2&&!pp.nb&&!k.ref)k.ref=nx('TRF');k.notes=v.notes;k.da=v.dAr;k.de=v.dEn;
   const j=g(D.je,k.je);if(j){j.da=k.da;j.de=k.de;const l=j.lines[0];if(l){if(+k.meth!=1&&+oldM!=1)l[0]=['cash','chq','bnk'][k.meth]||'cash';const sb=+k.meth==1?'':bsubId(k.meth,k.bank);l[10]=sb||''}}
-  (k.al||[]).forEach(a=>{const s=g(D.sch,a.i);if(s){s.m=k.meth;if(k.ref)s.ref=k.ref;if(k.bank)s.bank=k.bank}});
+  (k.al||[]).forEach(a=>{const s=g(D.sch,a.i);if(s){s.m=k.meth;if(k.ref)s.ref=k.ref;if(k.bank)s.bank=k.bank;if(k.nb)s.nb=1;else delete s.nb}});
   try{lg_('edit','collection '+(k.rcp||k.no))}catch(x){}try{aud('col-edit',k.rcp||k.no)}catch(x){}save();toast(b('تم تعديل التحصيل','Collection updated'))},null,null,
   [['a',b('طريقة الدفع والمرجع','Payment method & reference'),'💵'],['b',b('البيان','Description'),'📝',1]],
   b('لتغيير المبلغ أو التاريخ أو المستأجر: احذف التحصيل وأعد تسجيله (يأخذ نفس الرقم إن كان الأخير).','To change the amount, date or tenant: delete the collection and enter it again (it takes the same number if it is the latest).'))};
@@ -5784,12 +5784,16 @@ window.OM_BANKS=BANKS;
 const nz=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ');
 const bidx=name=>{const n=nz(name);if(!n)return -1;return BANKS.findIndex(x=>nz(x[0])==n||nz(x[1])==n)};
 const bname=i=>BANKS[i][L=='ar'?0:1];
-window.pmParse=function(val){val=val==null?'':String(val);if(val==='')return{m:null,bank:''};const q=val.split(':');const m=+q[0];if(q.length>1&&BANKS[+q[1]])return{m,bank:bname(+q[1])};return{m:isNaN(m)?null:m,bank:''}};
-window.pmCur=function(m,bank){if(m==null||m==='')return '';if(+m==2){const i=bidx(bank);if(i>=0)return '2:'+i}return String(m)};
-window.pmF=function(){const ar=L=='ar';return [['0',PM[0][ar?0:1]],['1',PM[1][ar?0:1]],...BANKS.map((x,i)=>['2:'+i,(ar?'تحويل — ':'Transfer — ')+x[ar?0:1]]),['2',ar?'تحويل بنكي (بنك آخر)':'Bank transfer (other bank)']]};
+/* option values: '0' cash · '1' cheque · '2:i' transfer to bank i (auto TRF ref) · '2:i:b' bank i (no transfer ref) · '2' transfer, other bank */
+window.pmParse=function(val){val=val==null?'':String(val);if(val==='')return{m:null,bank:'',nb:0};const q=val.split(':');const m=+q[0];if(q.length>1&&BANKS[+q[1]])return{m,bank:bname(+q[1]),nb:q[2]=='b'?1:0};return{m:isNaN(m)?null:m,bank:'',nb:0}};
+window.pmCur=function(m,bank,nb){if(m==null||m==='')return '';if(+m==2){const i=bidx(bank);if(i>=0)return '2:'+i+(nb?':b':'')}return String(m)};
+const trw=i=>(L=='ar'?'تحويل ':'Transfer ')+BANKS[i][L=='ar'?0:1];
+window.bankTr=function(txt){const n=nz(txt);if(!n)return -1;return BANKS.findIndex(x=>n==nz('تحويل '+x[0])||n==nz('Transfer '+x[1])||n==nz('تحويل '+x[1]))};
+window.bankIn=function(id,el){const sc=g(D.sch,id),v=el.value.trim(),i=bankTr(v);if(i>=0){setM(id,'2:'+i);return}const j=bidx(v);sc.bank=j>=0?bname(j):v;save()};
+window.pmF=function(){const ar=L=='ar';return [['0',PM[0][ar?0:1]],['1',PM[1][ar?0:1]],...BANKS.flatMap((x,i)=>[['2:'+i+':b',x[ar?0:1]],['2:'+i,trw(i)]]),['2',ar?'تحويل بنكي (بنك آخر)':'Bank transfer (other bank)']]};
 window.pmOpts=function(cur){cur=String(cur==null?'':cur);const ar=L=='ar',h=(v,l)=>`<option value="${E(v)}" ${v===cur?'selected':''}>${E(l)}</option>`;
- return h('0',PM[0][ar?0:1])+h('1',PM[1][ar?0:1])+`<optgroup label="${ar?'تحويل بنكي':'Bank transfer'}">`+BANKS.map((x,i)=>h('2:'+i,(ar?'تحويل — ':'Transfer — ')+x[ar?0:1])).join('')+h('2',ar?'تحويل بنكي (بنك آخر)':'Bank transfer (other bank)')+'</optgroup>'};
-window.pmNorm=function(v){v=Object.assign({},v);const p=pmParse(v.meth);v.meth=p.m==null?0:p.m;if(p.bank)v.bank=p.bank;return v};
+ return h('0',PM[0][ar?0:1])+h('1',PM[1][ar?0:1])+`<optgroup label="${ar?'البنوك':'Banks'}">`+BANKS.map((x,i)=>h('2:'+i+':b',x[ar?0:1])+h('2:'+i,trw(i))).join('')+h('2',ar?'تحويل بنكي (بنك آخر)':'Bank transfer (other bank)')+'</optgroup>'};
+window.pmNorm=function(v){v=Object.assign({},v);const p=pmParse(v.meth);v.meth=p.m==null?0:p.m;if(p.bank)v.bank=p.bank;v.nb=p.nb;const i=bankTr(v.bank);if(i>=0){v.bank=bname(i);if(+v.meth==0&&!p.bank){v.meth=2;v.nb=0}}return v};
 /* sub-account of the Cash & Bank account (1100) for each bank — created the first time the bank is used, shown in the chart of accounts */
 window.bsubId=function(meth,bank){if(+meth!=2)return 0;const i=bidx(bank);if(i<0)return 0;try{ensureAcc()}catch(e){}const a=accOf('bnk');if(!a)return 0;D.subs=D.subs||[];const B=BANKS[i];
  let s=D.subs.find(x=>x.acc=='bnk'&&(nz(x.nameAr)==nz(B[0])||nz(x.nameEn)==nz(B[1])));
@@ -5798,7 +5802,7 @@ window.bsubId=function(meth,bank){if(+meth!=2)return 0;const i=bidx(bank);if(i<0
  return s.id};
 window.bsubArr=function(meth,bank){const id=bsubId(meth,bank);return id?[id]:[]};
 /* the bank list that drops down in every "Bank" cell */
-function dl(){let d=document.getElementById('omBanks');if(!d){d=document.createElement('datalist');d.id='omBanks';document.body.appendChild(d)}const k=L;if(d.dataset.l!==k){d.dataset.l=k;d.innerHTML=BANKS.map(x=>`<option value="${E(x[k=='ar'?0:1])}">`).join('')}}
+function dl(){let d=document.getElementById('omBanks');if(!d){d=document.createElement('datalist');d.id='omBanks';document.body.appendChild(d)}const k=L;if(d.dataset.l!==k){d.dataset.l=k;d.innerHTML=BANKS.map((x,i)=>`<option value="${E(x[k=='ar'?0:1])}"><option value="${E(trw(i))}">`).join('')}}
 const _g=go;go=function(){const r=_g.apply(this,arguments);try{dl()}catch(e){}return r};
 const _mk=mkCol;mkCol=function(v){return _mk.call(this,pmNorm(v))};
 try{dl()}catch(e){}
