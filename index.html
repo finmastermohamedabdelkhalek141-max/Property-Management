@@ -938,7 +938,8 @@ function fReg(){const ty=RT;form(b(...RG[ty]),[f2('date','date',{t:'date',v:toda
  if(!v.date||!prop||amt<0||(ty=='deposit'&&(!c||!amt))||(ty=='legal'&&!c)||(ty=='utility'&&(!v.sup||!amt)))throw Error(t('err_req'));
  const r={id:nid(D.reg),ty,date:v.date,con:c?c.id:null,prop,unit:c?c.unit:((g(D.units,v.unit)||{}).prop==prop?+v.unit:null),sup:v.sup,amt,note:v.note,st:0},d=[prop,r.unit,c?c.ten:null,r.con,v.sup,pcc(prop),v.note];
  const acc=ty=='deposit'?['cash','dep']:ty=='utility'?['exp','ap']:null;
- if(acc)r.je=post(v.date,RG[ty][0]+' '+(c?c.no:''),RG[ty][1]+' '+(c?c.no:''),[[acc[0],amt,0,...d],[acc[1],0,amt,...d]],'R'+r.id,{auto:1});
+ if(ty=='utility'){const e=mkExp({sup:v.sup,sph:'',stax:'',inv:'',prop,unit:r.unit,date:v.date,type:0,meth:0,ref:'',vat:0,rate:0,ov:'',lines:[{n:b('فاتورة خدمات','Utility bill')+(v.note?' — '+v.note:''),q:1,p:amt,cc:'',sub:''}]});r.je=e.je;r.exp=e.id}
+ else if(acc)r.je=post(v.date,RG[ty][0]+' '+(c?c.no:''),RG[ty][1]+' '+(c?c.no:''),[[acc[0],amt,0,...d],[acc[1],0,amt,...d]],'R'+r.id,{auto:1,stype:10,docType:'RCV',docNo:dno('RCV',v.date),ref:(c?c.no:'')});
  D.reg.push(r);lg_('create',ty+' #'+r.id)},(v,F)=>{const c=g(D.con,v.con);if(c){v.prop=c.prop;v.unit=c.unit}F.find(f=>f.k=='unit').o=[['','—'],...A(D.units).filter(u=>u.prop==v.prop).map(u=>[u.id,u.no])]})}
 /* controls */
 function vAdm(){return `<div class="bar"><h2>${t('adm')}</h2></div><p><label>${b('إقفال الفترة حتى تاريخ','Lock periods up to')} <input type="date" value="${D.lock||''}" onchange="D.lock=this.value;lg_('lock',this.value);go()"></label></p><p><label><input type="checkbox" style="width:auto" ${D.mc?'checked':''} onchange="D.mc=this.checked;lg_('maker-checker',this.checked);go()"> ${b('المنشئ لا يعتمد قيده','Creator cannot approve own entry')}</label></p>`+sec(b('سجل التدقيق','Audit log'),[b('الوقت','Time'),b('المستخدم','User'),b('العملية','Action'),b('المرجع','Reference')],(D.log||[]).slice(-200).reverse().map(x=>[x.at,x.u,x.act,String(x.ref)]))}
@@ -957,7 +958,7 @@ function clr(k,on){if(on)D.recon[k]=1;else delete D.recon[k];lg_(on?'clear':'unc
 function fRef(i){const r=g(D.reg,i);form(b('رد التأمين','Deposit refund'),[f2('date','date',{t:'date',v:today()}),f2('back','refund',{t:'number',v:r.amt}),f2('cut','deduct',{t:'number',v:0})],v=>{const bk=+v.back||0,ct=+v.cut||0;
  if(r.ref)throw Error(b('تم الرد من قبل','Already refunded'));if(!v.date||v.date<r.date||bk<0||ct<0||Math.abs(bk+ct-r.amt)>.0005)throw Error(b('المردود + المخصوم يجب أن يساوي التأمين','Refunded + deducted must equal the deposit'));
  const c=g(D.con,r.con),d=[r.prop,r.unit,c?c.ten:null,r.con,'',pcc(r.prop),''];
- r.ref=post(v.date,'رد تأمين '+(c?c.no:''),'Deposit refund '+(c?c.no:''),[['dep',r.amt,0,...d],['cash',0,bk,...d],['oth',0,ct,...d]],'F'+r.id,{auto:1});r.st=2})}
+ r.ref=post(v.date,'رد تأمين '+(c?c.no:''),'Deposit refund '+(c?c.no:''),[['dep',r.amt,0,...d],['cash',0,bk,...d],['oth',0,ct,...d]],'F'+r.id,{auto:1,stype:11,docType:'PV',docNo:dno('PV',v.date),ref:(c?c.no:'')});r.st=2})}
 function closeYear(){try{const y=+$('#cy').value,d=y+'-12-31';if(!y||d>=today())throw Error(b('السنة لم تنته بعد','Year has not ended'));
  const lines=[];let net_=0;D.acc.filter(a=>a.type==3||a.type==4).forEach(a=>{let v=0;D.je.filter(j=>live(j)&&j.date<=d).forEach(j=>j.lines.forEach(l=>{if(l[0]==a.k)v+=l[1]-l[2]}));v=+v.toFixed(3);if(v){lines.push([a.k,v<0?-v:0,v>0?v:0,null]);net_+=v}});
  if(!lines.length)throw Error(b('لا توجد أرصدة للإقفال','Nothing to close'));net_=+net_.toFixed(3);if(net_)lines.push(['re',net_>0?net_:0,net_<0?-net_:0,null]);
@@ -1231,7 +1232,7 @@ function vSetl(){const z=S.sl,isT=z.ty=='ten',ents=stEnts();
  const so=ob.filter(x=>z.ob.has(x.k)).reduce((a,x)=>a+x.rem,0),sc=co.filter(x=>z.co.has(x.k)).reduce((a,x)=>a+x.rem,0),amt=Math.min(so,sc);
  const side=(w,title,dl,rows,set)=>`<div class="sc st-side" dir="${L=='ar'?'rtl':'ltr'}"><div class="bar"><h3>${title}</h3><span class="mu">${rows.length}</span></div><div class="scr"><table><thead><tr><th><input type="checkbox" ${rows.length&&rows.every(r=>set.has(r.k))?'checked':''} onchange="stAll('${w}',this.checked)"><th>${dl}<th>${t('amount')}<th>${b('المرجع','Reference')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr class="${set.has(r.k)?'on':''}"><td><input type="checkbox" ${set.has(r.k)?'checked':''} onchange="stPick('${w}','${r.k}',this.checked)"><td>${E(r.d)}<td><b>${m(r.rem)}</b>${r.rem<r.tot-.0005?`<div class="mu" style="font-size:11px">${b('من','of')} ${m(r.tot)}</div>`:''}<td>${E(r.ref)}`).join(''):`<tr><td colspan="4" class="mu">${t('empty')}</td></tr>`}</tbody></table></div></div>`;
  h+=`<div class="st-sum"><span class="tot">${b('الالتزام المحدد','Selected obligations')}: ${m(so)} | ${isT?b('التحصيل المحدد','Selected collections'):b('السداد المحدد','Selected payments')}: ${m(sc)} | ${b('مبلغ التسوية','To settle')}: <span class="${amt>0?'p2':'mu'}">${m(amt)}</span></span><button class="b" ${amt>0?'':'disabled'} onclick="stDo()">${b('تسوية المحدد','Settle selected')}</button></div>`;
- h+=`<div class="st-two">${side('ob',isT?b('دفعات الالتزام (الأقساط المستحقة حتى اليوم)','Obligation payments (installments due up to today)'):b('دفعات الالتزام (فواتير الموردين)','Obligation payments (supplier invoices)'),b('تاريخ الاستحقاق','Due date'),ob,z.ob)}${side('co',isT?b('دفعات التحصيل','Collection payments'):b('دفعات السداد','Supplier payments'),isT?b('تاريخ التحصيل','Collection date'):b('تاريخ السداد','Payment date'),co,z.co)}</div>`;
+ h+=`<div class="st-two">${side('ob',isT?b('دفعات الالتزام (الأقساط المستحقة + التزامات المستأجر)','Obligations (due installments + tenant obligations)'):b('دفعات الالتزام (فواتير الموردين)','Obligation payments (supplier invoices)'),b('تاريخ الاستحقاق','Due date'),ob,z.ob)}${side('co',isT?b('دفعات التحصيل (التحصيلات + قيود القبض اليدوية)','Collections (receipts + manual receipt journals)'):b('دفعات السداد','Supplier payments'),isT?b('تاريخ التحصيل','Collection date'):b('تاريخ السداد','Payment date'),co,z.co)}</div>`;
  const hist=SL().filter(x=>x.ty==z.ty&&String(x.ent)==String(z.ent)).slice().reverse();
  h+=`<div class="bar"><h3>${b('التسويات السابقة','Previous settlements')}</h3></div>`+grid([t('date'),b('الالتزام','Obligation'),b('الاستحقاق','Due'),isT?b('التحصيل','Collection'):b('السداد','Payment'),b('التاريخ','Date'),t('amount'),b('بواسطة','By'),''],hist.map(x=>`<tr><td>${E(x.date)}<td>${E(x.or)}<td>${E(x.od)}<td>${E(x.cr)}<td>${E(x.cd)}<td>${m(x.amt)}<td>${E(x.by)}<td><button class="b s d" onclick="stUndo(${x.id})">${b('إلغاء التسوية','Undo')}</button>`));
  return h}
@@ -1380,12 +1381,12 @@ const _ja=jact;jact=function(i,a){const j=g(D.je,i),was=j&&j.st;_ja(i,a);
   const e=j.lk&&j.lk.exp?g(D.exp,j.lk.exp):null;if(e){const p=(e.pays||[]).find(x=>x.je==j.id);if(p&&!p.rvd){e.paid=+Math.max(0,e.paid-p.amt).toFixed(3);p.rvd=1}}}catch(x){console.error(x)}go()}};
 function chk(){const M=mvs(),z=k=>M[k]||[0,0],R=[],add=(n,l,s)=>R.push({n,l:+l.toFixed(3),s:+s.toFixed(3),ok:Math.abs(l-s)<.002});
  add(b('توازن القيود (مدين = دائن)','Journals balanced (Dr = Cr)'),D.je.filter(live).reduce((x,j)=>x+j.lines.reduce((y,l)=>y+l[1]-l[2],0),0),0);
- add(b('الأستاذ: ذمم المستأجرين مقابل جداول العقود','Receivables ledger vs contract schedules'),z('rec')[0]-z('rec')[1],A(D.con).reduce((x,c)=>x+D.sch.filter(s=>s.con==c.id).reduce((y,s)=>y+s.rent+s.vat-s.paid,0),0));
+ add(b('الأستاذ: ذمم المستأجرين مقابل جداول العقود','Receivables ledger vs contract schedules'),z('rec')[0]-z('rec')[1],A(D.con).reduce((x,c)=>x+D.sch.filter(s=>s.con==c.id).reduce((y,s)=>y+s.rent+s.vat-s.paid,0),0)+(window.__recAdj?window.__recAdj():0));
  add(b('الإيرادات المؤجلة مقابل الأقساط غير المعترف بها','Deferred revenue vs unrecognized installments'),z('dr')[1]-z('dr')[0],A(D.con).filter(c=>c.dr).reduce((x,c)=>x+D.sch.filter(s=>s.con==c.id&&!s.rc&&!s.cx).reduce((y,s)=>y+s.rent,0),0));
  add(b('الأرصدة الافتتاحية متوازنة','Opening balances balanced'),D.acc.filter(leaf).reduce((x,a)=>x+(a.open||0)*sg(a),0),0);
  add(b('ذمم الموردين مقابل الفواتير غير المسددة','Payables ledger vs unpaid bills'),z('ap')[1]-z('ap')[0],A(D.exp).filter(e=>e.type==0).reduce((x,e)=>x+e.tot-e.paid,0));
  add(b('قيود غير متوازنة (العدد)','Unbalanced journals (count)'),D.je.filter(live).filter(j=>Math.abs(j.lines.reduce((y,l)=>y+l[1]-l[2],0))>.0005).length,0);
- add(b('ضريبة المخرجات مقابل جداول العقود','VAT output ledger vs contract schedules'),z('vo')[1]-z('vo')[0]+(D.vs||[]).filter(x=>{const j=g(D.je,x.je);return j&&live(j)}).reduce((q,x)=>q+x.out,0),A(D.con).reduce((x,c)=>x+D.sch.filter(s=>s.con==c.id).reduce((y,s)=>y+s.vat,0),0));
+ add(b('ضريبة المخرجات مقابل جداول العقود','VAT output ledger vs contract schedules'),z('vo')[1]-z('vo')[0]+(D.vs||[]).filter(x=>{const j=g(D.je,x.je);return j&&live(j)}).reduce((q,x)=>q+x.out,0),A(D.con).reduce((x,c)=>x+D.sch.filter(s=>s.con==c.id).reduce((y,s)=>y+s.vat,0),0)+(window.__vatAdj?window.__vatAdj():0));
  add(b('أرصدة افتتاحية على حسابات أب (المبلغ)','Opening balance on parent accounts (amount)'),D.acc.filter(a=>!leaf(a)).reduce((x,a)=>x+Math.abs(a.open||0),0),0);
  return R}
 window.__chk=chk;function daily(){if((D.vl||{}).d==today()||!D.je.length)return;const f=chk().filter(x=>!x.ok).length;D.vl={d:today(),f};if(f)setTimeout(()=>toast(b('الفحص اليومي: ','Daily check: ')+f+b(' فروقات غير مفسرة','  unexplained differences')),400)}
@@ -1427,7 +1428,7 @@ const _fp=fPay;fPay=function(id){const e=g(D.exp,id);if(e&&e.apv===''){toast(b('
 const _sp2=spay;spay=function(id,v){const e=g(D.exp,id);if(e&&e.apv==='')throw Error(b('الفاتورة تحتاج اعتمادًا قبل السداد','Bill must be approved before payment'));_sp2(id,v);aud('bill-payment',(e&&(e.docNo||e.no))+' '+v.amount)};
 function xtra3(){const r=A(D.exp).filter(e=>e.type==0&&e.apv==='').map(e=>`<tr><td>${E(e.docNo||e.no)}</td><td>${E(e.sup)}</td><td>${e.date}</td><td>${m(e.tot)}</td><td><button class="b s" onclick="billApv(${e.id})">${b('اعتماد','Approve')}</button></td></tr>`).join('');
  return `<h3>${b('فواتير الموردين بانتظار الاعتماد','Supplier bills awaiting approval')}</h3>${r?`<div class="sc"><table><tr><th>${t('no')}</th><th>${t('sup')}</th><th>${t('date')}</th><th>${t('total')}</th><th></th></tr>${r}</table></div>`:`<p style="color:var(--mu)">${t('empty')}</p>`}`}
-const aud=(a,r)=>{try{D.al=D.al||[];D.al.push({t:new Date().toISOString(),u:U0(),a,r:String(r||''),s:(navigator.userAgent||'').slice(0,70)});if(D.al.length>3000)D.al.splice(0,D.al.length-3000)}catch(e){}};
+const aud=(a,r)=>{try{D.al=D.al||[];D.al.push({t:new Date().toISOString(),u:U0(),a,r:String(r||''),s:(navigator.userAgent||'').slice(0,70)});if(D.al.length>8000)D.al.splice(0,D.al.length-8000)}catch(e){}};
 const _post=post;post=function(...a){const id=_post(...a);const j=g(D.je,id);aud('post',(j&&j.no)+' '+((a[5]&&a[5].docNo)||'')+' '+a[4]);return id};
 const _ja2=jact;jact=function(i,a){const j=g(D.je,i);aud({ap:'approve',po:'post',ca:'cancel',rv:'reverse'}[a]||a,j&&j.no);_ja2(i,a)};
 const _ss2=setSt;setSt=function(i,v){const c=g(D.con,i);aud('contract-status',(c&&c.no)+' -> '+v);_ss2(i,v)};
@@ -1563,13 +1564,13 @@ const cx=k=>{if(!hasU())return true;const u=me();if(!u)return false;if(u.adm&&!u
 const DSC={dash:['مؤشرات الأداء والتنبيهات والرسوم البيانية','KPIs, alerts and charts'],fin:['قائمة الدخل والمركز المالي والتدفقات والتحليل المالي','Income statement, balance sheet, cash flow and analysis'],about:['معلومات النظام والمصمم وحقوق الملكية','System, designer and ownership info'],props:['البنايات والوحدات وأرشفتها','Buildings and units'],tens:['بيانات المستأجرين وجهات الاتصال','Tenant records and contacts'],con:['عقود الإيجار وجداول الأقساط والتجديد','Leases, installment schedules, renewals'],reg:['السجلات المرتبطة بالعقود والوحدات','Linked records for leases and units'],sreq:['طلبات الصيانة والخدمة والباركود وبوابة المستأجر','Service requests, QR codes, tenant portal'],acr:['الاستحقاقات والأقساط وطريقة السداد','Accruals, installments, payment method'],col:['حركة الإيداعات والتحصيل والإيصالات','Collections and receipts'],exp:['حركة المصروفات والمدفوعات والإيصالات','Expenses, payments and receipts'],sups:['الموردون ومستحقاتهم','Suppliers and payables'],bnk:['التسوية البنكية والنقدية ومطابقة الكشف','Bank and cash reconciliation'],vatr:['إقرار ضريبة القيمة المضافة','VAT return'],budg:['الموازنة التقديرية مقابل الفعلي','Budget vs actual'],rmd:['تذكيرات الاستحقاق وإشعارات المستأجرين والإدارة','Due-date reminders and tenant / management notices'],je:['القيود اليومية والاعتماد والترحيل','Journal entries, approval and posting'],jrep:['تقارير القيود وتحليلها','Journal reports'],coa:['دليل الحسابات','Chart of accounts'],ccv:['مراكز التكلفة وتقاريرها','Cost centers'],gl:['دفتر الأستاذ العام وكشوف الحساب','General ledger and account statements'],tbal:['ميزان المراجعة','Trial balance'],ownr:['كشف حساب المالك','Owner statement'],dimr:['تقارير الأبعاد (بناية / وحدة / مركز)','Dimension reports'],gap:['تحليل الفجوات والتعارضات','Gap analysis'],adm:['الرقابة وسجل النشاط والتدقيق','Control and audit trail'],val:['فحص التطابق المالي','Financial integrity check']};
 window.can=(sc,a)=>{if(!hasU())return true;const u=me();if(!u)return false;if(u.adm&&!u.lim)return true;const p=u.sc&&u.sc[sc];return !!(p&&p[a])};
 const cg=k=>{if(k=='usr'){let c=!!window.__ctlOn;try{c=c||sessionStorage.getItem('perp_ctl')=='1'}catch(e){}if(c)return true}if(!hasU())return true;const u=me();if(!u)return false;if(u.adm&&!u.lim)return true;return !!(u.gl&&u.gl[k])};
-const aud2=(a,r)=>{try{D.al=D.al||[];D.al.push({t:new Date().toISOString(),u:(me()&&me().name)||'-',a,r:String(r||''),s:(navigator.userAgent||'').slice(0,70)});if(D.al.length>3000)D.al.splice(0,D.al.length-3000)}catch(e){}};
+const aud2=(a,r)=>{try{D.al=D.al||[];D.al.push({t:new Date().toISOString(),u:(me()&&me().name)||'-',a,r:String(r||''),s:(navigator.userAgent||'').slice(0,70)});if(D.al.length>8000)D.al.splice(0,D.al.length-8000)}catch(e){}};
 const deny=()=>{toast(b('ليس لديك صلاحية لهذا الإجراء','You do not have permission for this action'))};
 let depth=0;
 const RULES={};const def=(names,chk)=>names.split(' ').forEach(n=>RULES[n]=chk);
 const cv=a=>()=>can(V,a);
-def('crud fTen fAcc fAccE fCc fCc2 fJe fPay fReg fSub fSup fCSub saveDr addDr gen pasteImp setSt archP showU setM batch stReg saveSch applyPay setBud coaRen jpaySave jsv fRef xsv',cv('w'));
-def('delP delU delT delReg delCSub delSup delAcc delCc',cv('d'));
+def('tobForm tobSave crud fTen fAcc fAccE fCc fCc2 fJe fPay fReg fSub fSup fCSub saveDr addDr gen pasteImp setSt archP showU setM batch stReg saveSch applyPay setBud coaRen jpaySave jsv fRef xsv',cv('w'));
+def('tobDel delP delU delT delReg delCSub delSup delAcc delCc',cv('d'));
 def('jact billApv chqAct cnRefund vatSet clr stDo stUndo',cv('a'));
 def('colEdit conEdit',cv('w'));def('colDel conDel',cv('d'));def('fCon',()=>can('con','w'));def('srUpd srStaff srSet srMove srCfg srSample srExp srQNew',cv('w'));def('fCol',()=>can('col','w'));def('fExp',()=>can('exp','w'));
 def('openJe setLock migDef closeYear',()=>cg('lock'));
@@ -2430,7 +2431,18 @@ function words(x){x=Math.abs(+x||0);const i=Math.floor(x+1e-9),f=Math.round((x-i
 const unit=()=>{const c=co();return L=='ar'?(c.curAr||'ر.ع'):(c.curEn||'OMR')};
 const mm=x=>m(x)+' '+unit();
 const q=s=>(s==null||s==='')?'—':E(s);
-function vcode(s){let h1=2166136261,h2=5381;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1^=c;h1=Math.imul(h1,16777619);h2=(Math.imul(h2,33)^c)>>>0}const x=(h1>>>0).toString(16).toUpperCase().padStart(8,'0'),y=(h2>>>0).toString(16).toUpperCase().padStart(8,'0');return 'VR-'+x.slice(0,4)+'-'+x.slice(4)+'-'+y.slice(0,4)}
+function vcode0(s){let h1=2166136261,h2=5381;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1^=c;h1=Math.imul(h1,16777619);h2=(Math.imul(h2,33)^c)>>>0}const x=(h1>>>0).toString(16).toUpperCase().padStart(8,'0'),y=(h2>>>0).toString(16).toUpperCase().padStart(8,'0');return 'VR-'+x.slice(0,4)+'-'+x.slice(4)+'-'+y.slice(0,4)}
+const VH={};function vcode(s){const f=window.__sha?window.__sha('VR1|'+s).toUpperCase():'';if(!f)return vcode0(s);const c='VR-'+f.slice(0,4)+'-'+f.slice(4,8)+'-'+f.slice(8,12)+'-'+f.slice(12,16)+'-'+f.slice(16,20);VH[c]=f;return c}
+const issKey=()=>{const s=S.rcv||{};return [s.kind,s.id,s.copy,s.pi==null?'':s.pi].join(':')};
+const issN=()=>((D.rcn||{})[issKey()]||0);
+const issLbl=()=>{const n=issN();return n?b('صورة طبق الأصل رقم '+n,'Certified copy no. '+n):b('الأصل','ORIGINAL')};
+const issBump=()=>{D.rcn=D.rcn||{};const k=issKey();D.rcn[k]=(D.rcn[k]||0)+1;save()};
+const legal=(items,title)=>{const o=L=='ar'?[0,1]:[1,0];return sec(title||b('الشروط والإقرارات القانونية','Legal terms & acknowledgements'))+'<table class="lgl"><tbody>'+items.filter(Boolean).map((x,i)=>'<tr>'+o.map(k=>'<td dir="'+(k?'ltr':'rtl')+'">'+(i+1)+'. '+E(x[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table>'};
+const voidBar=t2=>'<div class="sp"></div><table class="void"><tr><td>'+E(t2)+' · VOID</td></tr></table>';
+const LAWC=['يخضع هذا المستند وما ينشأ عنه لقوانين سلطنة عُمان، وتختص بنظر أي نزاع بشأنه المحاكم المختصة فيها.','This document and any matter arising from it are governed by the laws of the Sultanate of Oman, and any dispute shall fall within the jurisdiction of its competent courts.'];
+const ELEC=['صدر هذا المستند إلكترونيًا من نظام الجهة المصدرة، ويُتحقق من صحته برمز التحقق وبصمة SHA-256 المطبوعين أسفله (شاشة مركز التوثيق ← التحقق من مستند)، ويُعد أي تعديل أو كشط عليه باطلًا.','This document was issued electronically by the issuer\'s system; its authenticity is verified by the verification code and SHA-256 fingerprint printed below (Compliance center → Verify a document). Any alteration or erasure renders it void.'];
+const trail=j=>{const w=(u,d)=>u?(u+(d?' · '+d:'')):'—';return sec(b('مسار الاعتماد والتدقيق','Approval & audit trail'))+kv([[b('أنشأه','Created by'),w(j.cb,j.cd)],[b('اعتمده','Approved by'),w(j.ab,j.ad)],[b('رحّله','Posted by'),w(j.pb,j.pd)],[b('الحالة','Status'),lb(ST,j.st)+(j.rev&&g(D.je,j.rev)?' → '+g(D.je,j.rev).no:'')+(j.rof&&g(D.je,j.rof)?' ← '+g(D.je,j.rof).no:'')]])+(j.att&&(Array.isArray(j.att)?j.att.length:1)?kv([[b('المرفقات المؤيدة','Supporting attachments'),String(Array.isArray(j.att)?j.att.length:1)]],1):'')};
+
 const nowS=()=>{const n=new Date(),p2=x=>String(x).padStart(2,'0');return `${today()} ${p2(n.getHours())}:${p2(n.getMinutes())}`};
 const CSS=`.rcx,.rcx *{box-sizing:border-box}.rcx{width:210mm;background:#fff;color:#111;font:14pt/1.45 Tahoma,'Segoe UI',Arial,sans-serif;padding:6mm;margin:0 auto}
 .rcx table{width:100%;border-collapse:collapse;table-layout:fixed;margin:0}
@@ -2450,25 +2462,39 @@ const CSS=`.rcx,.rcx *{box-sizing:border-box}.rcx{width:210mm;background:#fff;co
 .rcx .ftr td{border:0;border-top:2px solid ${NAVY};color:#444;padding-top:5px}
 .rcx .ok{color:#047857}.rcx .bad{color:#b91c1c}
 .rcx .badge{display:inline-block;padding:1px 12px;border:2px solid ${GOLD};border-radius:99px;color:${NAVY};font-size:16pt!important;font-weight:700!important;background:#FFF6DC}
-.rcx .wm{position:absolute}`;
+.rcx .wm{position:absolute}
+.rcx .void td{border:3px solid #b91c1c;color:#b91c1c!important;font-weight:700;font-size:18pt!important;background:#fff0f0!important}
+.rcx .lgl td{text-align:start!important;vertical-align:top!important;font-size:9.5pt!important;line-height:1.55;padding:5px 8px;background:#fafbfd;width:50%}
+.rcx .sl{font-size:9pt!important;color:#555;margin-top:6px;border-top:1px dotted #999;padding-top:3px;line-height:1.7}
+.rcx .iss{display:inline-block;margin:3px 0;padding:0 10px;border:1.5px solid #b45309;color:#b45309;border-radius:6px;font-size:11pt!important;font-weight:700}
+.rcx .fp td{border:0;font-size:8pt!important;color:#555;word-break:break-all;direction:ltr!important}`;
 const EMB=`<svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="${NAVY}" stroke="${GOLD}" stroke-width="3"/><rect x="18" y="22" width="12" height="24" fill="#fff"/><rect x="32" y="14" width="14" height="32" fill="${GOLD}"/><g fill="${NAVY}"><rect x="21" y="26" width="3" height="3"/><rect x="25" y="26" width="3" height="3"/><rect x="21" y="32" width="3" height="3"/><rect x="25" y="32" width="3" height="3"/><rect x="35" y="19" width="3" height="3"/><rect x="40" y="19" width="3" height="3"/><rect x="35" y="25" width="3" height="3"/><rect x="40" y="25" width="3" height="3"/></g><rect x="14" y="46" width="36" height="3" fill="#fff"/></svg>`;
 const kv=(pairs,cols)=>{pairs=pairs.filter(Boolean);cols=cols||4;let o='';for(let i=0;i<pairs.length;i+=cols){const ch=pairs.slice(i,i+cols);o+=`<table><tr>${ch.map(p=>`<th>${E(p[0])}</th>`).join('')}</tr><tr>${ch.map(p=>`<td>${p[2]?p[1]:q(p[1])}</td>`).join('')}</tr></table>`}return o};
 const sec=t2=>`<div class="sp"></div><table class="sec"><tr><td>${E(t2)}</td></tr></table><div class="sp"></div>`;
 const grid=(head,rows,o)=>{o=o||{};const w=o.w;return `<table>${w?`<colgroup>${w.map(x=>`<col style="width:${x}%">`).join('')}</colgroup>`:''}<thead><tr>${head.map(x=>`<th>${E(x)}</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>`<tr class="${r.t?'tt':i%2?'zb':''}">${(r.c||r).map(x=>`<td>${x==null||x===''?'—':/^[\d,.\-]+$/.test(String(x))?'<span style="white-space:nowrap">'+x+'</span>':x}</td>`).join('')}</tr>`).join('')}</tbody></table>`};
-function header(c,copy,no,date){const t2=[c.name?`<span class="h">${E(c.name)}</span>`:'',c.tax?E(b('الرقم الضريبي: ','Tax no.: ')+c.tax):'',c.addr?E(c.addr):'',c.phone?E(c.phone):''].filter(Boolean).join('<br>');
- return `<table class="hdr"><tr><td class="hl">${t2||`<span class="h">${E(t('app'))}</span>`}</td><td class="hm">${EMB}</td><td class="hr"><span class="badge">${E(copy)}</span><br>${E(b('رقم: ','No.: '))}${E(no)}<br>${E(date)}</td></tr></table>`}
+function header(c,copy,no,date){const t2=[c.name?`<span class="h">${E(c.name)}</span>`:'',c.tax?E(b('الرقم الضريبي: ','Tax no.: ')+c.tax):'',c.cr?E(b('السجل التجاري: ','CR no.: ')+c.cr):'',c.addr?E(c.addr):'',[c.phone,c.email].filter(Boolean).map(E).join(' · ')].filter(Boolean).join('<br>');
+ return `<table class="hdr"><tr><td class="hl">${t2||`<span class="h">${E(t('app'))}</span>`}</td><td class="hm">${EMB}</td><td class="hr"><span class="badge">${E(copy)}</span><br><span class="iss">${E(issLbl())}</span><br>${E(b('رقم: ','No.: '))}${E(no)}<br>${E(date)}</td></tr></table>`}
 const ribbon=(ar,en)=>`<div class="sp"></div><table class="rib"><tr><td class="h">${E(ar)}</td></tr><tr><td>${E(en)}</td></tr></table><div class="sp"></div>`;
-function sign(labels,stampTxt,by){return `<div class="sp"></div><table class="sig"><tr>${labels.map(x=>`<th>${E(x)}</th>`).join('')}</tr><tr>${labels.map((x,i)=>i==1&&stampTxt?`<td><div class="stamp"><span>${E((co().name||t('app')).slice(0,18))}</span><span class="h">${E(stampTxt)}</span></div></td>`:`<td>${i==0&&by?E(by):''}</td>`).join('')}</tr></table>`}
-function foot(code,who){return `<div class="sp"></div><table class="ftr"><tr><td>${E(b('رمز التحقق: ','Verification code: '))}<b style="font-weight:400">${E(code)}</b></td><td>${E(b('صدر إلكترونيًا في ','Issued electronically on '))}${E(nowS())} · ${E(who)}</td></tr></table>`}
+function sign(labels,stampTxt,by){return `<div class="sp"></div><table class="sig"><tr>${labels.map(x=>`<th>${E(x)}</th>`).join('')}</tr><tr>${labels.map((x,i)=>i==1&&stampTxt?`<td><div class="stamp"><span>${E((co().name||t('app')).slice(0,18))}</span><span class="h">${E(stampTxt)}</span></div></td>`:`<td>${i==0&&by?E(by):''}<div class="sl">${E(b('الاسم والصفة: ............','Name & capacity: ............'))}<br>${E(b('التاريخ: ....../....../......','Date: ....../....../......'))}</div></td>`).join('')}</tr></table>`}
+function foot(code,who){const fp=VH[code]?`<div class="sp"></div><table class="fp"><tr><td>${E(b('بصمة المستند (SHA-256): ','Document fingerprint (SHA-256): '))}${E(VH[code])}</td></tr></table>`:'';return fp+`<div class="sp"></div><table class="ftr"><tr><td>${E(b('رمز التحقق: ','Verification code: '))}<b style="font-weight:400">${E(code)}</b></td><td>${E(b('صدر إلكترونيًا في ','Issued electronically on '))}${E(nowS())} · ${E(who)}</td></tr></table>`}
 const wrap=(inner)=>`<div class="rcx" dir="${L=='ar'?'rtl':'ltr'}"><table class="frame"><tr><td>${inner}</td></tr></table></div>`;
 /* ---------- journal block (accountant) ---------- */
-function jeBlock(j,title){if(!j)return'';const N=(a,id)=>id&&g(a,id)?nm(g(a,id)):'',tl=j.lines.reduce((x,l)=>x+(+l[1]||0),0),tc=j.lines.reduce((x,l)=>x+(+l[2]||0),0),ok=Math.abs(tl-tc)<.0005;
+function jeBlock(j,title){const r=jeBlock0(j,title);return r+(j?trail(j):'')}
+function jeBlock0(j,title){if(!j)return'';const N=(a,id)=>id&&g(a,id)?nm(g(a,id)):'',tl=j.lines.reduce((x,l)=>x+(+l[1]||0),0),tc=j.lines.reduce((x,l)=>x+(+l[2]||0),0),ok=Math.abs(tl-tc)<.0005;
  const rows=j.lines.map((l,i)=>{const a=accOf(l[0]),pu=[l[3]?pcc(l[3]):'',l[4]&&g(D.units,l[4])?g(D.units,l[4]).no:''].filter(Boolean).join(' / '),party=N(D.ten,l[5])||l[7]||'';return[i+1,E((a?a.code+' ':'')+(a?nm(a):l[0])),q(pu),q(party),q(l[8]),+l[1]?m(l[1]):'',+l[2]?m(l[2]):'']});
  rows.push({t:1,c:['',E(b('الإجمالي','Total')),'','','',m(tl),m(tc)]});
  const rc=j.lines.map((l,i)=>[l,i]).filter(([l])=>['cash','bnk'].includes(l[0])||(()=>{try{return subs(accOf('cash')).concat(subs(accOf('bnk'))).some(x=>x.k==l[0])}catch(e){return false}})());
  const rcs=rc.length?rc.every(([l,i])=>D.recon&&(D.recon[j.id+':'+i]||j.src=='OB'))?'<span class="ok">✓ '+E(b('مطابق بنكيًا','Bank reconciled'))+'</span>':'<span class="bad">'+E(b('بانتظار التسوية البنكية','Awaiting bank reconciliation'))+'</span>':E(b('لا يمس النقدية','No cash impact'));
  return sec(title||b('قيد اليومية المرتبط','Linked journal entry'))+kv([[b('رقم القيد','Journal no.'),j.no],[b('تاريخ القيد','Journal date'),j.date],[b('تاريخ الترحيل','Posting date'),j.postDate],[b('الحالة','Status'),lb(ST,j.st)]])+'<div class="sp"></div>'+kv([[b('نوع المصدر','Source'),lb(SRT,j.stype)],[b('رقم المستند','Document no.'),j.docNo],[b('المرجع','Reference'),j.ref],[b('التسوية البنكية','Bank reconciliation'),rcs,1]])+'<div class="sp"></div>'+kv([[b('البيان','Description'),L=='ar'?j.da:j.de]],1)+'<div class="sp"></div>'+grid(['#',b('الحساب','Account'),b('العقار / الوحدة','Property / Unit'),b('الطرف','Party'),b('مركز التكلفة','Cost center'),b('مدين','Debit'),b('دائن','Credit')],rows,{w:[5,22,13,14,11,17.5,17.5]})+`<table><tr><td style="border:0;color:${ok?'#047857':'#b91c1c'}">${ok?'✓ '+E(b('القيد متوازن: المدين = الدائن = ','Balanced: Debit = Credit = '))+m(tl):'✗ '+E(b('القيد غير متوازن','Unbalanced entry'))}</td></tr></table>`+'<div class="sp"></div>'+grid([b('المرحلة','Stage'),b('المستخدم','User'),b('التاريخ','Date')],[[b('الإنشاء','Created'),q(j.cb),q(j.cd)],[b('الاعتماد','Approved'),q(j.ab),q(j.ad)],[b('الترحيل','Posted'),q(j.pb),q(j.pd)]].map(r=>r.map(x=>x)),{w:[34,33,33]})}
 /* ---------- collection receipt ---------- */
+function vatBlk(k){let net=0,vt=0;(k.al||[]).forEach(a=>{const s=g(D.sch,a.i);if(!s)return;const tot=s.rent+s.vat,r=tot>0?s.vat/tot:0,v=+(a.a*r).toFixed(3);vt+=v;net+=a.a-v});if(vt<.0005)return'';const c=co();return sec(b('تفصيل ضريبة القيمة المضافة','VAT breakdown'))+kv([[b('المبلغ قبل الضريبة','Amount before VAT'),m(+net.toFixed(3))],[b('ضريبة القيمة المضافة','VAT'),m(+vt.toFixed(3))],[b('الإجمالي شامل الضريبة','Total incl. VAT'),m(k.amt)],[b('الرقم الضريبي للجهة','Issuer tax no.'),c.tax||b('— غير مُدخل','— not entered')]])}
+function colClauses(k,con,meth){const c=co(),vat=(k.al||[]).some(a=>{const s=g(D.sch,a.i);return s&&s.vat>0});const m2=+k.meth;
+ return [['يُثبت هذا الإيصال استلام المبلغ المذكور أعلاه فقط، ولا يُعد مخالصة نهائية ولا إبراءً للذمة من أي مبالغ أخرى مستحقة بموجب عقد الإيجار أو الأنظمة السارية، وتظل جميع حقوق المؤجر محفوظة.','This receipt evidences receipt of the amount stated above only. It is not a final discharge or release from any other sums due under the lease or applicable regulations, and all of the lessor\'s rights remain reserved.'],
+ m2==1?['الاستلام بموجب شيك مشروط بتحصيل قيمته فعليًا في حساب المؤجر؛ وفي حال ارتداده أو عدم صرفه يُعد هذا الإيصال كأن لم يكن ويعود المبلغ مستحقًا بالكامل، مع حفظ حق المؤجر في اتخاذ الإجراءات النظامية.','Receipt by cheque is conditional on actual clearance of its value in the lessor\'s account. If the cheque is returned or not honoured, this receipt shall be deemed void and the full amount shall again fall due, without prejudice to the lessor\'s right to take legal action.']:m2==2?['الاستلام بالتحويل البنكي مشروط بورود المبلغ فعليًا في حساب المؤجر؛ وفي حال عدم الورود أو إعادة المبلغ يُعد هذا الإيصال كأن لم يكن.','Receipt by bank transfer is conditional on the amount actually reaching the lessor\'s account; if it does not arrive or is returned, this receipt shall be deemed void.']:['الدفع نقدًا: يُعد الاستلام نافذًا بصدور هذا الإيصال، ويُحتفظ بنسخة منه لدى كل طرف.','Cash payment: receipt is effective upon issue of this receipt, a copy of which is kept by each party.'],
+ ['يُخصَّص المبلغ المستلم على الأقساط المبينة في جدول «الأقساط المسددة»، ويظل أي رصيد متبقٍ مستحقًا في مواعيده المحددة في العقد.','The amount received is applied to the installments shown in the “Installments settled” table; any remaining balance stays payable on its contractual due dates.'],
+ vat?['المبالغ الواردة أعلاه تتضمن ضريبة القيمة المضافة بالنسبة والقيمة المفصّلتين في «تفصيل ضريبة القيمة المضافة»، والرقم الضريبي للجهة المصدرة: '+(c.tax||'—')+'.','The amounts above include value added tax at the rate and amount itemised in the “VAT breakdown”. Issuer tax registration no.: '+(c.tax||'—')+'.']:null,
+ ['على المستأجر مراجعة بيانات هذا الإيصال عند استلامه وإبلاغ الجهة المصدرة كتابةً بأي خطأ خلال سبعة (7) أيام من تاريخ الاستلام، وإلا عُدّت البيانات صحيحة.','The tenant shall review this receipt on receipt and notify the issuer in writing of any error within seven (7) days of receipt, failing which the details are deemed correct.'],
+ ELEC,LAWC]}
 function docCol(k,acc){const c=co(),con=g(D.con,k.con),ten=g(D.ten,k.ten),u=g(D.units,k.unit),pr=g(D.props,k.prop),j=g(D.je,k.je),no=k.rcp||k.no;
  const prior={};A(D.col).filter(x=>x.id<=k.id&&!x.rvd).forEach(x=>x.al.forEach(a=>prior[a.i]=(prior[a.i]||0)+a.a));
  let totRem=0;D.sch.filter(s=>s.con==k.con&&!s.cx).forEach(s=>{totRem+=Math.max(0,s.rent+s.vat-(prior[s.id]||0))});
@@ -2476,20 +2502,25 @@ function docCol(k,acc){const c=co(),con=g(D.con,k.con),ten=g(D.ten,k.ten),u=g(D.
  rows.push({t:1,c:['',E(b('الإجمالي','Total')),m((k.al||[]).reduce((x,a)=>{const s=g(D.sch,a.i);return x+(s?s.rent+s.vat:0)},0)),m(k.amt),'','']});
  const after=Math.max(0,(k.out||0)-k.amt),meth=lb(PM,k.meth)+(+k.meth==2&&k.bank?' — '+k.bank:''),chq=+k.meth==1?(k.chq==1?b('تم الصرف','Cleared'):k.chq==2?b('مرتجع','Returned'):b('تحت التحصيل','Under collection')):null;
  const code=vcode([no,k.date,k.amt,k.ten,k.con,k.id].join('|'));
- let h=header(c,acc?b('نسخة المحاسب','Accountant copy'):b('نسخة المستأجر','Tenant copy'),no,k.date)+ribbon(b('إيصال استلام دفعة إيجار','Rent payment receipt'),'Rent Payment Receipt')
+ let h=header(c,acc?b('نسخة المحاسب','Accountant copy'):b('نسخة المستأجر','Tenant copy'),no,k.date)+ribbon(b('إيصال استلام دفعة إيجار','Rent payment receipt'),'Rent Payment Receipt')+(k.rvd?voidBar(b('الإيصال ملغى — عُكس قيده المحاسبي','Receipt cancelled — its journal was reversed')):'')
  +kv([[b('رقم الإيصال','Receipt no.'),no],[b('تاريخ الإيصال','Receipt date'),k.date],[b('رقم السند','Voucher no.'),k.docNo],[b('طريقة الدفع','Payment method'),meth]])
  +'<div class="sp"></div>'+kv([[b('استلمنا من السيد/السادة','Received from'),ten?nm(ten):'—'],[b('رقم الهوية / الجواز','ID / Passport'),ten?(ten.nid||ten.passport):''],[b('الجوال','Mobile'),ten?ten.mobile:''],[b('البريد الإلكتروني','Email'),ten?ten.email:'']])
  +'<div class="sp"></div>'+kv([[b('العقار','Property'),pr?nm(pr):''],[b('الوحدة','Unit'),u?u.no:''],[b('رقم العقد','Contract no.'),con?con.no:''],[b('فترة العقد','Contract period'),con?con.start+' → '+con.end:'']])
  +(k.ref||k.bank||chq?'<div class="sp"></div>'+kv([+k.meth==1?[b('رقم الشيك','Cheque no.'),k.ref]:[b('المرجع','Reference'),k.ref],[b('البنك','Bank'),k.bank],[b('حالة الشيك','Cheque status'),chq]].filter(x=>x[1]!==''&&x[1]!=null),3):'')
  +'<div class="sp"></div><table class="amt"><tr><th style="width:38%">'+E(b('المبلغ المستلم','Amount received'))+'</th><th>'+E(b('المبلغ كتابةً','Amount in words'))+'</th></tr><tr><td class="amv">'+E(mm(k.amt))+'</td><td>'+E(words(k.amt))+'</td></tr></table>'
  +sec(b('تفاصيل الأقساط المسددة','Installments settled'))+grid([b('القسط','Inst. no.'),b('تاريخ الاستحقاق','Due date'),b('قيمة القسط','Installment'),b('المسدد','Paid now'),b('الحالة','Status'),b('المتبقي','Remaining')],rows,{w:[13,18,17,17,18,17]})
+ +vatBlk(k)
  +sec(b('ملخص الحساب','Account summary'))+kv([[b('المستحق قبل هذا الإيصال','Due before this receipt'),m(k.out||0)],[b('المسدد بهذا الإيصال','Paid by this receipt'),m(k.amt)],[b('المتأخر بعد الإيصال','Overdue after receipt'),m(after)],[b('المتبقي على العقد','Contract balance'),m(totRem)]])
  +(k.notes?'<div class="sp"></div>'+kv([[b('ملاحظات','Notes'),k.notes]],1):'');
- if(acc)h+=jeBlock(j,b('قيد اليومية المرتبط بالإيصال','Journal entry linked to this receipt'));
+ h+=legal(colClauses(k,con,meth));if(acc)h+=jeBlock(j,b('قيد اليومية المرتبط بالإيصال','Journal entry linked to this receipt'));
  h+=sign(acc?[b('أعدّه (المحاسب)','Prepared by'),b('الختم','Stamp'),b('المدير المالي','Chief financial officer')]:[b('المستلم / المحاسب','Received by'),b('الختم','Stamp'),b('المستأجر','Tenant')],b('تم الاستلام','Received'),U0())+foot(code,U0());
  return{html:wrap(h),title:(acc?b('إيصال محاسب ','Accountant receipt '):b('إيصال مستأجر ','Tenant receipt '))+no,file:'receipt-'+no+(acc?'-acc':'')}}
 /* ---------- expense receipt ---------- */
 const exPays=e=>e.pays&&e.pays.length?e.pays.filter(p=>!p.rvd):(e.type==1&&e.pv?[{je:e.je,pv:e.pv,date:e.date,amt:e.tot,meth:e.meth}]:[]);
+function expClauses(e,p){return p?[['يقر المورد باستلام المبلغ المبين أعلاه عن الفاتورة المشار إليها، ويُعد هذا السند مخالصة بقدر المبلغ المدفوع فقط.','The supplier acknowledges receipt of the amount stated above against the invoice referred to, and this voucher constitutes a discharge to the extent of the amount paid only.'],
+ ['يظل الرصيد المتبقي (إن وُجد) مستحقًا وفق شروط التعامل المتفق عليها، ولا يسقط بصدور هذا السند.','Any remaining balance stays payable under the agreed terms and is not waived by this voucher.'],
+ e.tx>0?['على المورد إصدار فاتورة ضريبية أصلية باسم الجهة تتضمن رقمه الضريبي ومبلغ الضريبة؛ ولا تُخصم ضريبة المدخلات إلا بوجود فاتورة ضريبية سليمة.','The supplier shall issue an original tax invoice in the entity\'s name showing its tax number and the VAT amount; input VAT is recoverable only against a valid tax invoice.']:null,ELEC,LAWC]
+ :[['هذا البيان لأغراض المطابقة والاستحقاق فقط وليس إيصال سداد ولا إقرارًا بالدفع.','This statement is for reconciliation and accrual purposes only; it is not a payment receipt or an acknowledgement of payment.'],ELEC,LAWC]}
 function docExp(e,acc,pi){const c=co(),sup=typeof supFind=='function'?supFind(e.sup):null,pr=e.prop?g(D.props,e.prop):null,pays=exPays(e),p=pays.length?pays[pi==null||pi<0||pi>=pays.length?pays.length-1:pi]:null,no=p?p.pv:(e.docNo||e.no),dt=p?p.date:e.date;
  const items=e.lines.map((l,i)=>[i+1,q(l.n),l.q,m(l.p),m(l.q*l.p)]);items.push({t:1,c:['',E(b('الإجمالي قبل الضريبة','Subtotal')),'','',m(e.b)]},{t:1,c:['',E(b('ضريبة القيمة المضافة','VAT')),'','',m(e.tx)]},{t:1,c:['',E(b('إجمالي الفاتورة','Invoice total')),'','',m(e.tot)]});
  const prow=pays.map((x,i)=>[i+1,q(x.pv),x.date,lb(PM,x.meth),m(x.amt)]);const paid=pays.reduce((s2,x)=>s2+x.amt,0),rem=Math.max(0,e.tot-paid);
@@ -2500,41 +2531,59 @@ function docExp(e,acc,pi){const c=co(),sup=typeof supFind=='function'?supFind(e.
  +(p?'<div class="sp"></div><table class="amt"><tr><th style="width:38%">'+E(b('المبلغ المدفوع','Amount paid'))+'</th><th>'+E(b('المبلغ كتابةً','Amount in words'))+'</th></tr><tr><td class="amv">'+E(mm(p.amt))+'</td><td>'+E(words(p.amt))+'</td></tr></table>'+'<div class="sp"></div>'+kv([[b('طريقة الدفع','Payment method'),lb(PM,p.meth)],[b('المدفوع تراكميًا','Total paid'),m(paid)],[b('المتبقي للمورد','Remaining'),m(rem)],[b('حالة الفاتورة','Invoice status'),rem<.0005?b('مسددة بالكامل','Fully paid'):b('سداد جزئي','Partial')]]):'<div class="sp"></div><table class="amt"><tr><th style="width:38%">'+E(b('المبلغ المستحق','Amount due'))+'</th><th>'+E(b('المبلغ كتابةً','Amount in words'))+'</th></tr><tr><td class="amv">'+E(mm(e.tot))+'</td><td>'+E(words(e.tot))+'</td></tr></table>')
  +sec(b('بنود الفاتورة','Invoice items'))+grid(['#',b('البند','Item'),b('الكمية','Qty'),b('سعر الوحدة','Unit price'),b('الإجمالي','Total')],items,{w:[7,43,12,19,19]})
  +(prow.length?sec(b('سجل الدفعات','Payments log'))+grid(['#',b('رقم سند الصرف','Voucher'),b('التاريخ','Date'),b('طريقة الدفع','Method'),b('المبلغ','Amount')],prow,{w:[8,30,20,22,20]}):'');
- if(acc){h+=jeBlock(g(D.je,e.je),b('قيد استحقاق الفاتورة','Invoice accrual entry'));pays.forEach(x=>{if(x.je&&x.je!=e.je)h+=jeBlock(g(D.je,x.je),b('قيد سداد ','Payment entry ')+x.pv)})}
+ h+=legal(expClauses(e,p));if(acc){h+=jeBlock(g(D.je,e.je),b('قيد استحقاق الفاتورة','Invoice accrual entry'));pays.forEach(x=>{if(x.je&&x.je!=e.je)h+=jeBlock(g(D.je,x.je),b('قيد سداد ','Payment entry ')+x.pv)})}
  h+=sign(acc?[b('أعدّه (المحاسب)','Prepared by'),b('الختم','Stamp'),b('المدير المالي','Chief financial officer')]:[b('المحاسب','Accountant'),b('الختم','Stamp'),b('المورد (استلمت المبلغ)','Supplier (received)')],p?b('تم الدفع','Paid'):b('معتمد','Approved'),U0())+foot(code,U0());
  return{html:wrap(h),title:(acc?b('سند محاسب ','Accountant voucher '):b('إيصال مورد ','Supplier receipt '))+no,file:'payment-'+no+(acc?'-acc':'')}}
 /* ---------- journal voucher ---------- */
+function docVch(j){const c=co(),L0=j.lines,rc=L0.find(l=>l[0]=='rec'),dp=L0.find(l=>l[0]=='dep'),isRef=/^F\d+$/.test(j.src||''),ten=g(D.ten,(rc||dp||{})[5]||(j.lk||{}).ten),con=g(D.con,(rc||dp||{})[6]||(j.lk||{}).con),pr=g(D.props,(rc||dp||{})[3]),u=g(D.units,(rc||dp||{})[4]);
+ const cashL=L0.filter(l=>['cash','bnk','chq'].includes(l[0])||(()=>{try{return subs(accOf('cash')).concat(subs(accOf('bnk'))).some(x=>x.k==l[0])}catch(e){return false}})());const amt=isRef?(dp?dp[1]:0):L0.filter(l=>l[2]>0&&l[0]=='rec').reduce((x,l)=>x+l[2],0)||L0.filter(l=>l[0]=='dep').reduce((x,l)=>x+l[2],0);
+ const paid=isRef?cashL.reduce((x,l)=>x+l[2],0):amt,cut=isRef?L0.filter(l=>l[0]=='oth').reduce((x,l)=>x+l[2],0):0;
+ const kk='j'+j.id+'_'+((rc||{})[5]||''),app=!isRef&&rc&&typeof SL=='function'?+SL().filter(x=>x.co==kk&&x.ap).reduce((z,x)=>z+x.amt,0).toFixed(3):0;
+ const meth=cashL.some(l=>l[0]=='bnk'||String(l[0]).indexOf('bnk')==0)?b('تحويل بنكي','Bank transfer'):b('نقدًا','Cash'),code=vcode([j.no,j.date,j.id,j.lines.length].join('|'));
+ const ttl=isRef?[b('سند صرف — رد تأمين','Payment voucher — deposit refund'),'Payment Voucher — Deposit Refund']:dp?[b('سند قبض — وديعة تأمين','Receipt voucher — security deposit'),'Receipt Voucher — Security Deposit']:[b('سند قبض — مبلغ إجمالي من مستأجر','Receipt voucher — lump-sum from tenant'),'Receipt Voucher — Lump-sum from Tenant'];
+ let h=header(c,b('نسخة المستأجر','Tenant copy'),j.docNo||j.no,j.date)+ribbon(ttl[0],ttl[1])+(j.st==3?voidBar(b('السند ملغى','Voucher cancelled')):j.st==4?voidBar(b('السند معكوس','Voucher reversed')):'')
+ +kv([[b('رقم السند','Voucher no.'),j.docNo||j.no],[b('تاريخ السند','Voucher date'),j.date],[b('رقم القيد','Journal no.'),j.no],[b('طريقة الدفع','Payment method'),meth]])
+ +'<div class="sp"></div>'+kv([[isRef?b('دفعنا إلى السيد/السادة','Paid to'):b('استلمنا من السيد/السادة','Received from'),ten?nm(ten):'—'],[b('رقم الهوية / الجواز','ID / Passport'),ten?(ten.nid||ten.passport):''],[b('الجوال','Mobile'),ten?ten.mobile:''],[b('العنوان','Address'),ten?ten.addr:'']])
+ +'<div class="sp"></div>'+kv([[b('العقار','Property'),pr?nm(pr):''],[b('الوحدة','Unit'),u?u.no:''],[b('رقم العقد','Contract no.'),con?con.no:''],[b('المرجع','Reference'),j.ref]])
+ +'<div class="sp"></div><table class="amt"><tr><th style="width:38%">'+E(isRef?b('المبلغ المردود','Amount refunded'):b('المبلغ المستلم','Amount received'))+'</th><th>'+E(b('المبلغ كتابةً','Amount in words'))+'</th></tr><tr><td class="amv">'+E(mm(paid))+'</td><td>'+E(words(paid))+'</td></tr></table>'
+ +(isRef?'<div class="sp"></div>'+kv([[b('إجمالي التأمين','Total deposit'),m(amt)],[b('المردود','Refunded'),m(paid)],[b('المخصوم','Deducted'),m(cut)]],3):(rc&&!dp?'<div class="sp"></div>'+kv([[b('المسوّى على الأقساط والالتزامات','Applied to installments / obligations'),m(app)],[b('الرصيد غير المسوّى','Unapplied balance'),m(+(amt-app).toFixed(3))]],2):''))
+ +(j.da||j.de?'<div class="sp"></div>'+kv([[b('البيان','Description'),L=='ar'?(j.da||j.de):(j.de||j.da)]],1):'')
+ +legal([isRef?['يقر المستأجر باستلام مبلغ الرد المبين أعلاه، ويُعد هذا السند مخالصة عن مبلغ التأمين فقط بعد خصم المبالغ المبينة (إن وُجدت)، دون الإخلال بأي حقوق أخرى ثابتة.','The tenant acknowledges receipt of the refund stated above; this voucher is a discharge in respect of the security deposit only, after the deductions shown (if any), without prejudice to any other established rights.']:dp?['المبلغ المستلم وديعة تأمين (ضمان) وليس إيجارًا ولا يُحتسب دفعة منه، وتُرد وفق شروط العقد بعد خصم أي مستحقات أو أضرار ثابتة.','The amount received is a security deposit, not rent, and is not credited against it; it is refundable under the lease terms after deducting any established dues or damages.']:['يُثبت هذا السند استلام مبلغ إجمالي من المستأجر يُسوّى على الأقساط والالتزامات المستحقة وفق أقدميتها وسجل التسوية في النظام، ولا يُعد مخالصة نهائية.','This voucher evidences receipt of a lump sum from the tenant, applied to due installments and obligations by seniority per the system\'s settlement record; it is not a final discharge.'],
+ !isRef&&!dp?['الاستلام بغير النقد مشروط بورود المبلغ فعليًا في حساب المؤجر، وإلا عُد هذا السند كأن لم يكن.','Non-cash receipt is conditional on the amount actually reaching the lessor\'s account, failing which this voucher is deemed void.']:null,ELEC,LAWC])
+ +sign([b('المستلم / المحاسب','Received by'),b('الختم','Stamp'),isRef?b('المستأجر (استلمت المبلغ)','Tenant (received)'):b('المستأجر','Tenant')],b('تم','Done'),U0())+foot(code,U0());
+ return{html:wrap(h),title:ttl[0]+' '+(j.docNo||j.no),file:'voucher-'+(j.docNo||j.no)}}
 function docJe(j){const c=co(),lk=j.lk||{},N=(a,id)=>id&&g(a,id)?nm(g(a,id)):'',code=vcode([j.no,j.date,j.id,j.lines.length].join('|'));
- let h=header(c,b('سند قيد يومية','Journal voucher'),j.no,j.date)+ribbon(b('سند قيد يومية','Journal entry voucher'),'Journal Entry Voucher')
+ let h=header(c,b('سند قيد يومية','Journal voucher'),j.no,j.date)+ribbon(b('سند قيد يومية','Journal entry voucher'),'Journal Entry Voucher')+(j.st==3?voidBar(b('القيد ملغى','Entry cancelled')):j.st==4?voidBar(b('القيد معكوس بالقيد ','Entry reversed by ')+(g(D.je,j.rev)||{}).no):'')
  +'<div class="sp"></div>'+kv([[b('العقار','Property'),N(D.props,lk.prop)],[b('الوحدة','Unit'),lk.unit&&g(D.units,lk.unit)?g(D.units,lk.unit).no:''],[b('المستأجر','Tenant'),N(D.ten,lk.ten)],[b('المورد','Supplier'),lk.sup]].filter(x=>x[1]),4)
- +jeBlock(j,b('بنود القيد','Entry lines'))
+ +jeBlock(j,b('بنود القيد','Entry lines'))+legal([['مستند داخلي للتوثيق المحاسبي يُحفظ مع المستندات المؤيدة للقيد (فواتير، إيصالات، عقود، كشوف بنكية) ويُرجع إليه عند المراجعة.','An internal accounting document kept with the supporting documents of the entry (invoices, receipts, contracts, bank statements) for review.'],['لا تُعدَّل القيود المرحّلة؛ بل تُصحَّح بقيد عكسي مع بيان السبب، وتُحفظ للمدة النظامية.','Posted entries are not edited; they are corrected by a reversing entry with a stated reason and are retained for the statutory period.'],ELEC,LAWC])
  +sign([b('أعدّه','Prepared by'),b('راجعه','Reviewed by'),b('اعتمده','Approved by')],null,U0()).replace(/<td><\/td>/g,'<td></td>')+foot(code,U0());
  return{html:wrap(h),title:b('سند قيد ','Journal voucher ')+j.no,file:'journal-'+j.no}}
 /* ---------- viewer ---------- */
 S.rcv=S.rcv||{};
-window.__RC={CSS,header,ribbon,kv,sec,grid,sign,foot,wrap,vcode,nowS,co,q};
-function build(){const s=S.rcv;if(window.__srDoc&&(s.kind=='sr'||s.kind=='wo'))return window.__srDoc(s);if(s.kind=='col'){const k=g(D.col,s.id);return docCol(k,s.copy=='acc')}if(s.kind=='exp'){const e=g(D.exp,s.id);return docExp(e,s.copy=='acc',s.pi)}return docJe(g(D.je,s.id))}
+window.__RC={CSS,header,ribbon,kv,sec,grid,sign,foot,wrap,vcode,nowS,co,q,legal,voidBar,mm,words,ELEC,LAWC,trail};
+window.__vcodes=function(){const o=[];A(D.col||[]).forEach(k=>{const no=k.rcp||k.no;o.push({k:'col',no,d:k.date,amt:k.amt,a:[no,k.date,k.amt,k.ten,k.con,k.id].join('|')})});A(D.exp||[]).forEach(e=>{exPays(e).forEach(p=>o.push({k:'exp',no:p.pv,d:p.date,amt:p.amt,a:[p.pv,p.date,p.amt,e.sup,e.id].join('|')}));o.push({k:'exp',no:e.docNo||e.no,d:e.date,amt:e.tot,a:[e.docNo||e.no,e.date,e.tot,e.sup,e.id].join('|')})});(D.je||[]).forEach(j=>o.push({k:'je',no:j.no,d:j.date,amt:j.lines.reduce((x,l)=>x+(+l[1]||0),0),a:[j.no,j.date,j.id,j.lines.length].join('|')}));return o.map(x=>({k:x.k,no:x.no,d:x.d,amt:x.amt,codes:[vcode(x.a),vcode0(x.a)]}))};
+function build(){const s=S.rcv;if(window.__srDoc&&(s.kind=='sr'||s.kind=='wo'))return window.__srDoc(s);if(s.kind=='col'){const k=g(D.col,s.id);return docCol(k,s.copy=='acc')}if(s.kind=='exp'){const e=g(D.exp,s.id);return docExp(e,s.copy=='acc',s.pi)}if(window.__ext&&window.__ext[s.kind])return window.__ext[s.kind](s);const jj=g(D.je,s.id);if(jj&&(jj.docType=='RCV'&&s.copy!='acc'&&jj.src!='OB'||/^F\d+$/.test(jj.src||'')&&s.copy!='acc'))return docVch(jj);return docJe(jj)}
 window.rcOpen=function(kind,id,copy){S.rcv={kind,id,copy:copy||(kind=='je'?'acc':'ten'),pi:null};rcShow();lg_('receipt-view',kind+':'+id)};
 function rcShow(){const s=S.rcv;let d;try{d=build()}catch(e){console.error(e);toast(b('تعذر إنشاء الإيصال: ','Could not build receipt: ')+e.message);return}
  const e=s.kind=='exp'?g(D.exp,s.id):null,pays=e?exPays(e):[];
- const tabs=(s.kind=='je'||s.kind=='sr'||s.kind=='wo')?'':`<div class="fr-pre"><button class="${s.copy!='acc'?'on':''}" onclick="S.rcv.copy='ten';rcShow()">${s.kind=='col'?b('إيصال المستأجر','Tenant receipt'):b('إيصال المورد','Supplier receipt')}</button><button class="${s.copy=='acc'?'on':''}" onclick="S.rcv.copy='acc';rcShow()">${b('إيصال المحاسب (مع القيود)','Accountant receipt (with entries)')}</button></div>`;
+ const jv=s.kind=='je'?g(D.je,s.id):null,vt=jv&&(jv.docType=='RCV'||/^F\d+$/.test(jv.src||''));const tabs=((s.kind=='je'&&!vt)||s.kind=='sr'||s.kind=='wo'||(window.__ext&&window.__ext[s.kind]))?'':`<div class="fr-pre"><button class="${s.copy!='acc'?'on':''}" onclick="S.rcv.copy='ten';rcShow()">${s.kind=='col'||vt?b('إيصال المستأجر','Tenant receipt'):b('إيصال المورد','Supplier receipt')}</button><button class="${s.copy=='acc'?'on':''}" onclick="S.rcv.copy='acc';rcShow()">${b('إيصال المحاسب (مع القيود)','Accountant receipt (with entries)')}</button></div>`;
  const ps=pays.length>1?`<label class="dl2"><small>${b('الدفعة','Payment')}</small><select onchange="S.rcv.pi=+this.value;rcShow()">${pays.map((x,i)=>`<option value="${i}" ${(s.pi==null?pays.length-1:s.pi)==i?'selected':''}>${E(x.pv)} · ${m(x.amt)}</option>`).join('')}</select></label>`:'';
  $('#mo').innerHTML=`<div class="rcm"><div class="rct"><b>${E(d.title)}</b>${tabs}${ps}<span style="flex:1"></span><button class="b s" onclick="rcCo()">⚙ ${b('بيانات الجهة','Entity details')}</button><button class="b s" onclick="xp('rcpt','docx')">Word</button><button class="b s" onclick="xp('rcpt','pdf')">PDF</button><button class="b" onclick="rcPrint()">🖨 ${b('طباعة','Print')}</button><button class="b s" onclick="cm()">${t('close')}</button></div>${co().name?'':`<div class="rch">${b('💡 أدخل اسم الشركة وبياناتها من زر «بيانات الجهة» لتظهر في ترويسة الإيصال.','💡 Add your company details via “Entity details” to show them in the receipt header.')}</div>`}<div class="rcv"><style>${CSS}</style>${d.html}</div></div>`;
  $('#mo').style.display='flex';S.rcDoc=d;S.last.rcpt={title:d.title,kpi:[],head:[],body:[],__fn:d.file};
  const pv=$('#mo .rcv'),sc=Math.min(1,(pv.clientWidth-24)/794);const pg=pv.querySelector('.rcx');if(pg&&sc<1)pg.style.zoom=sc}
 window.rcShow=rcShow;
-window.rcCo=function(){const c=co();const F=[f2('name','co_name',{v:c.name||''}),f2('tax','co_tax',{v:c.tax||''}),f2('addr','co_addr',{v:c.addr||''}),f2('phone','co_phone',{v:c.phone||''}),f2('curAr','co_curAr',{v:c.curAr||''}),f2('curEn','co_curEn',{v:c.curEn||''})];
- form(b('بيانات الجهة (تظهر في الإيصالات والتقارير)','Entity details (shown on receipts and reports)'),F,v=>{Object.assign(co(),{name:v.name,tax:v.tax,addr:v.addr,phone:v.phone,curAr:v.curAr,curEn:v.curEn});save();setTimeout(rcShow,50)})};
-Object.assign(T,{co_name:['اسم الجهة / الشركة','Entity / company name'],co_tax:['الرقم الضريبي','Tax number'],co_addr:['العنوان','Address'],co_phone:['الهاتف','Phone'],co_curAr:['اسم العملة بالعربية (اتركه فارغًا لريال عماني)','Currency name (Arabic) — empty = Omani Rial'],co_curEn:['اسم العملة بالإنجليزية (اتركه فارغًا لـ Omani Rial)','Currency name (English) — empty = Omani Rial'],rcpt:['إيصال','Receipt']});
-window.rcPrint=function(){const d=S.rcDoc;if(!d)return;const h=document.createElement('div');h.id='rcprint';h.innerHTML=`<style>${CSS}@page{size:A4 portrait;margin:0}@media print{body>*:not(#rcprint){display:none!important}#rcprint{display:block!important}.rcx{padding:6mm}}</style>${d.html}`;document.body.appendChild(h);lg_('receipt-print',d.file);const done=()=>{h.remove();removeEventListener('afterprint',done)};addEventListener('afterprint',done);setTimeout(()=>{window.print();setTimeout(()=>{if(document.getElementById('rcprint'))done()},1500)},50)};
+window.rcCo=function(){const c=co();const F=[f2('name','co_name',{v:c.name||''}),f2('tax','co_tax',{v:c.tax||''}),f2('addr','co_addr',{v:c.addr||''}),f2('phone','co_phone',{v:c.phone||''}),f2('cr','co_cr',{v:c.cr||''}),f2('email','co_email',{v:c.email||''}),f2('curAr','co_curAr',{v:c.curAr||''}),f2('curEn','co_curEn',{v:c.curEn||''})];
+ form(b('بيانات الجهة (تظهر في الإيصالات والتقارير)','Entity details (shown on receipts and reports)'),F,v=>{Object.assign(co(),{name:v.name,tax:v.tax,addr:v.addr,phone:v.phone,cr:v.cr,email:v.email,curAr:v.curAr,curEn:v.curEn});save();setTimeout(rcShow,50)})};
+Object.assign(T,{co_name:['اسم الجهة / الشركة','Entity / company name'],co_tax:['الرقم الضريبي','Tax number'],co_addr:['العنوان','Address'],co_phone:['الهاتف','Phone'],co_cr:['رقم السجل التجاري','Commercial registration no.'],co_email:['البريد الإلكتروني','E-mail'],co_curAr:['اسم العملة بالعربية (اتركه فارغًا لريال عماني)','Currency name (Arabic) — empty = Omani Rial'],co_curEn:['اسم العملة بالإنجليزية (اتركه فارغًا لـ Omani Rial)','Currency name (English) — empty = Omani Rial'],rcpt:['إيصال','Receipt']});
+window.rcPrint=function(){const d=S.rcDoc;if(!d)return;const h=document.createElement('div');h.id='rcprint';h.innerHTML=`<style>${CSS}@page{size:A4 portrait;margin:0}@media print{body>*:not(#rcprint){display:none!important}#rcprint{display:block!important}.rcx{padding:6mm}}</style>${d.html}`;document.body.appendChild(h);lg_('receipt-print',d.file);try{aud('receipt-print',d.file+' '+issLbl())}catch(x){}issBump();setTimeout(()=>{try{rcShow()}catch(x){}},400);const done=()=>{h.remove();removeEventListener('afterprint',done)};addEventListener('afterprint',done);setTimeout(()=>{window.print();setTimeout(()=>{if(document.getElementById('rcprint'))done()},1500)},50)};
 window.RCexport=async function(type){const d=S.rcDoc;if(!d)return;try{
  if(type=='docx'){const doc=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View></w:WordDocument></xml><![endif]--><style>@page Section1{size:595.3pt 841.9pt;margin:28pt}div.Section1{page:Section1}${CSS.replace(/!important/g,'')}</style></head><body><div class="Section1">${d.html}</div></body></html>`;await dlSave(d.file+'.doc',new Blob(['﻿'+doc],{type:'application/msword'}))}
  else{if(typeof html2pdf=='undefined')throw Error(b('مكتبة PDF غير متاحة بدون اتصال','PDF library unavailable offline'));const w=document.createElement('div');w.style.cssText='position:fixed;left:0;top:0;z-index:-1;background:#fff';w.innerHTML=`<style>${CSS}</style>${d.html}`;document.body.appendChild(w);
   try{const bl=await html2pdf().set({margin:0,jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},html2canvas:{scale:2,backgroundColor:'#fff',useCORS:true},pagebreak:{mode:['css','legacy'],avoid:['tr','.sec','.amt','.sig']}}).from(w.querySelector('.rcx')).outputPdf('blob');await dlSave(d.file+'.pdf',bl)}finally{w.remove()}}
- lg_('receipt-export',d.file+' '+type);if(window.popNote)popNote(d.file,'ok',b('📄 تم تجهيز الملف','📄 File ready'))}catch(e){toast(b('تعذر التصدير: ','Export failed: ')+(e.message||e))}};
+ lg_('receipt-export',d.file+' '+type);try{aud('receipt-export',d.file+' '+type+' '+issLbl())}catch(x){}issBump();setTimeout(()=>{try{rcShow()}catch(x){}},300);if(window.popNote)popNote(d.file,'ok',b('📄 تم تجهيز الملف','📄 File ready'))}catch(e){toast(b('تعذر التصدير: ','Export failed: ')+(e.message||e))}};
 /* route xp('rcpt',...) */
 const oRX=window.RXexport;window.RXexport=function(id,type){if(id=='rcpt')return RCexport(type);return oRX.apply(this,arguments)};
-window.__rcw=words;window.vexp=id=>rcOpen('exp',id);window.jrcp=id=>rcOpen('je',id);
+window.__rcw=words;window.vexp=id=>rcOpen('exp',id);window.jrcp=id=>{const j=g(D.je,id);rcOpen('je',id,j&&(j.docType=='RCV'||/^F\d+$/.test(j.src||''))?'ten':'acc')};
 vchr=function(i){rcOpen('col',i)};
 const st=document.createElement('style');st.id='rccss2';st.textContent=`.rcm{width:min(960px,96vw);height:94vh;background:var(--card);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.4);display:flex;flex-direction:column;overflow:hidden}.rct{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--bd);background:var(--bg)}.rct>b{font-size:15px}.rch{padding:8px 16px;background:#FFF6DC;color:#7a5b00;font-size:13px}.rcv{flex:1;overflow:auto;background:#cfd6e2;padding:14px}.rcv .rcx{box-shadow:0 8px 30px rgba(0,0,0,.25)}#rcprint{display:none}`;document.head.appendChild(st);
 })();
@@ -5864,6 +5913,291 @@ window.__safety={snap,getAll,restore};
 })();
 </script>
 <script>
+/* ===== Tenant obligations + manual tenant-receipt journals (settlement integration) ===== */
+(function(){
+if(typeof VIEWS==='undefined'||!VIEWS.bnk)return;
+try{if(SRT.length==14)SRT.push(['التزام على مستأجر','Tenant Obligation'])}catch(e){}
+Object.assign(T,{tob:['التزامات المستأجرين','Tenant obligations'],tob_ten:['المستأجر','Tenant'],tob_con:['العقد / الوحدة','Contract / Unit'],tob_type:['نوع الالتزام','Obligation type'],tob_date:['تاريخ الالتزام','Obligation date'],tob_due:['تاريخ الاستحقاق','Due date'],tob_net:['المبلغ قبل الضريبة','Amount before VAT'],tob_vatp:['نسبة الضريبة %','VAT %'],tob_vat:['قيمة الضريبة','VAT amount'],tob_tot:['إجمالي الالتزام على المستأجر','Total charged to tenant'],tob_acc:['حساب الإيراد / الاسترداد (دائن)','Income / recovery account (credit)'],tob_desc:['البيان','Description']});
+try{ICO.tob='🧾'}catch(e){}
+try{if(GRP[2]&&GRP[2][2].indexOf('tob')<0){const i=GRP[2][2].indexOf('bnk');GRP[2][2].splice(i<0?GRP[2][2].length:i,0,'tob')}}catch(e){}
+try{if(typeof PCOL!=='undefined')PCOL.tob='#059669'}catch(e){}
+const TOT=[['penalty','غرامة تأخير','Late-payment penalty'],['utility','فواتير خدمات (كهرباء / ماء / غاز)','Utility charges'],['maint','صيانة / أضرار محمّلة على المستأجر','Maintenance / damage recharge'],['admin','رسوم إدارية','Administrative fees'],['other','التزام آخر','Other obligation']];
+const TOB=()=>D.tob=D.tob||[];
+const typeLb=k=>{const x=TOT.find(y=>y[0]==k)||TOT[4];return b(x[1],x[2])};
+const obApp=o=>+SL().filter(x=>x.ob=='o'+o.id&&x.ap).reduce((z,x)=>z+x.amt,0).toFixed(3);
+const obRem=o=>+(o.tot-obApp(o)).toFixed(3);
+const ZT2=(k,code,ar,en,par,ty)=>{if(accOf(k))return;const p=D.acc.find(a=>a.k==par);D.acc.push({id:nid(D.acc),k,code,nameAr:ar,nameEn:en,parent:p?p.id:null,type:ty,open:0})};
+const oinAcc=()=>{if(accOf('oin'))return;let n=4200;while(D.acc.some(a=>a.code==String(n)))n+=10;ZT2('oin',String(n),'إيرادات أخرى (التزامات المستأجرين)','Other Income (Tenant charges)','h4',3)};
+window.__tobObApp=obApp;
+/* ---- manual receipt journals: posted manual JE whose net credit hits tenant receivables ---- */
+function manRc(){const out=[];if(!accOf('rec'))return out;const rk=new Set(subs(accOf('rec')).map(x=>x.k));
+ D.je.forEach(j=>{if(j.src!=='JV'||j.st!=2||j.rof||(j.lk&&(j.lk.col||j.lk.obl)))return;
+  const by={};j.lines.forEach(l=>{if(!rk.has(l[0])||!l[5])return;const z=by[l[5]]=by[l[5]]||{a:0,pr:new Set(),un:new Set()};z.a+=(+l[2]||0)-(+l[1]||0);if(l[3])z.pr.add(l[3]);if(l[4])z.un.add(l[4])});
+  Object.keys(by).forEach(tn=>{const z=by[tn],a=+z.a.toFixed(3);if(a>.0005)out.push({k:'j'+j.id+'_'+tn,je:j.id,ten:+tn,amt:a,date:j.date,no:j.no,pr:[...z.pr],un:[...z.un]})})});return out}
+window.__manRc=manRc;
+const rcRem=x=>+(x.amt-stSum('co',x.k)).toFixed(3);
+/* ---- settlement lists ---- */
+const _stOb=stOb,_stCo=stCo,_stHid=stHid;
+stOb=function(ty,ent,f){const r=_stOb(ty,ent,f);if(ty!='ten')return r;f=f||{};
+ TOB().filter(o=>!o.del&&o.ten==ent&&(!f.prop||o.prop==f.prop)&&(!f.unit||o.unit==f.unit)).forEach(o=>{const j=g(D.je,o.je);if(j&&!live(j))return;const k='o'+o.id,rem=+(o.tot-stSum('ob',k)).toFixed(3);if(rem>.0005)r.push({k,d:o.due||o.date,tot:o.tot,rem,ref:o.no+' · '+typeLb(o.type)})});
+ return r.sort(stCmp)};
+stCo=function(ty,ent,f){const r=_stCo(ty,ent,f);if(ty!='ten')return r;f=f||{};
+ manRc().filter(x=>x.ten==ent&&(!f.prop||!x.pr.length||x.pr.includes(f.prop))&&(!f.unit||!x.un.length||x.un.includes(f.unit))).forEach(x=>{const rem=rcRem(x);if(rem>.0005)r.push({k:x.k,d:x.date,tot:x.amt,rem,ref:x.no+' · '+b('قيد قبض يدوي','Manual receipt JE')})});
+ return r.sort(stCmp)};
+stHid=function(f){const h=_stHid(f);if(f&&f.uns!='show'&&f.ten)manRc().forEach(x=>{if(x.ten==+f.ten&&stSum('co',x.k)<=.0005)h.add(x.je)});return h};
+/* ---- settle (apply) ---- */
+stDo=function(){const z=S.sl,f=stF(),isT=z.ty=='ten';
+ const ob=stOb(z.ty,z.ent,f).filter(x=>z.ob.has(x.k)).map(x=>({...x})),co=stCo(z.ty,z.ent,f).filter(x=>z.co.has(x.k)).map(x=>({...x}));
+ if(!ob.length||!co.length){toast(b('حدد دفعة التزام ودفعة تحصيل على الأقل','Select at least one obligation and one collection'));return}
+ const snap=JSON.stringify(D);let tot=0,app=0,blocked=0,capped=0;
+ try{co.forEach(c=>{ob.forEach(o=>{if(c.rem<=.0005||o.rem<=.0005)return;
+   let a=Math.min(c.rem,o.rem),ap=0;
+   if(isT){const cj=c.k[0]=='j',ck=c.k[0]=='k';
+    if(ck&&o.k[0]=='o'){blocked++;return}
+    if(cj){ap=1;let open=0;
+     if(o.k[0]=='s'){const s=g(D.sch,+o.k.slice(1));open=s?+(s.rent+s.vat-s.paid).toFixed(3):0}
+     else if(o.k[0]=='o'){const q=g(TOB(),+o.k.slice(1));open=q?obRem(q):0}
+     if(a>open+.0005)capped++;a=Math.min(a,open)}}
+   a=+a.toFixed(3);if(a<=.0005)return;
+   SL().push({id:nid(SL()),ty:z.ty,ent:z.ent,ob:o.k,co:c.k,amt:a,date:today(),by:U0(),od:o.d,or:o.ref,cd:c.d,cr:c.ref,ap:ap||undefined});
+   if(ap&&o.k[0]=='s'){const s=g(D.sch,+o.k.slice(1));s.paid=+(s.paid+a).toFixed(3);app+=a}
+   else if(ap)app+=a;
+   tot+=a;o.rem=+(o.rem-a).toFixed(3);c.rem=+(c.rem-a).toFixed(3)})});
+  if(tot<=.0005){D=JSON.parse(snap);toast(blocked?b('التحصيلات المسجّلة تُسوّى مع الأقساط فقط. لسداد التزام استخدم قيد قبض يدوي.','Recorded collections can only be settled against installments. To pay an obligation use a manual receipt journal.'):b('لا يوجد رصيد مفتوح فعلي في البنود المحددة (الأقساط مسددة بالفعل).','No actual open balance on the selected items (installments already paid).'));return}
+ }catch(e){D=JSON.parse(snap);toast(e.message);return}
+ z.ob.clear();z.co.clear();lg_('settle',z.ty+' '+z.ent+' '+m(tot)+(app?' applied '+m(app):''));save();go();
+ toast(b('تمت التسوية بمبلغ ','Settled: ')+m(tot)+(app?b(' (سُدّد فعليًا من القيود اليدوية ',' (paid from manual JEs ')+m(app)+')':'')+(blocked?b(' — تم تجاهل ربط التحصيلات المسجّلة بالالتزامات',' — recorded collections cannot pay obligations; skipped'):'')+(capped?b(' — خُفّض المبلغ لأن القسط/الالتزام مسدد جزئيًا',' — amount reduced to the actual open balance'):''))};
+stUndo=function(i){const r=SL().find(x=>x.id==i);if(!r)return;
+ if(r.ap&&String(r.ob)[0]=='s'){const s=g(D.sch,+String(r.ob).slice(1));if(!s||s.paid+.0005<r.amt){toast(b('لا يمكن إلغاء التسوية: سداد هذا القسط تغيّر بعد التسوية','Cannot undo: this installment’s payments changed after the settlement'));return}s.paid=+(s.paid-r.amt).toFixed(3);if(s.paid<=.0004)s.paid=0}
+ D.setl=SL().filter(x=>x.id!=i);lg_('settle-undo','#'+i);save();go()};
+/* ---- guards: do not reverse a manual receipt that was applied; keep obligation journals intact ---- */
+const _jact=jact;jact=function(i,a){const j=g(D.je,i);
+ if(j&&a=='rv'){if(manRc().some(x=>x.je==j.id&&SL().some(s=>s.co==x.k&&s.ap))){toast(b('هذا القيد مُسوّى مع أقساط/التزامات — ألغِ تسويته من شاشة التسوية أولًا','This journal was settled against installments/obligations — undo its settlement first'));return}}
+ if(j&&a=='rv'&&j.lk&&j.lk.obl){toast(b('قيد التزام مستأجر — عدّله أو احذفه من شاشة «التزامات المستأجرين»','Tenant-obligation journal — edit or delete it from the “Tenant obligations” screen'));return}
+ return _jact(i,a)};
+/* ---- reconciliation check: ledger vs sub-ledger ---- */
+window.__vatAdj=function(){return +TOB().reduce((z,o)=>{if(o.del)return z;const j=g(D.je,o.je);return z+((j&&!live(j))?0:(+o.vat||0))},0).toFixed(3)};
+window.__recAdj=function(){let ob=0;TOB().forEach(o=>{if(o.del)return;const j=g(D.je,o.je);if(j&&!live(j))return;ob+=obRem(o)});const un=manRc().reduce((z,x)=>z+rcRem(x),0);return +(ob-un).toFixed(3)};
+/* ---- obligation form ---- */
+function conOpts(ten){return A(D.con).filter(c=>c.ten==+ten&&c.st!==9).map(c=>[c.id,c.no+' — '+((g(D.units,c.unit)||{}).code||'')])}
+function acOpts(){oinAcc();return D.acc.filter(a=>leaf(a)&&[1,3,4].includes(a.type)&&!['rec','vo','vi','vs','dr','ap'].includes(a.k)).sort((x,y)=>x.code.localeCompare(y.code)).map(a=>[a.k,a.code+' '+nm(a)])}
+function calc(v){const net=+v.net||0,vr=Math.max(0,+v.vatp||0),vat=+(net*vr/100).toFixed(3);v.vat=vat.toFixed(3);v.tot=(net+vat).toFixed(3)}
+window.tobForm=function(id){const e=id?g(TOB(),id):null;
+ if(e&&(obApp(e)>.0005||SL().some(x=>x.ob=='o'+e.id)))return toast(b('لا يمكن تعديل التزام عليه تسويات — ألغِ تسوياته أولًا','Cannot edit an obligation with settlements — undo them first'));
+ if(!A(D.ten).length)return toast(b('أضف مستأجرًا أولًا','Add a tenant first'));
+ const ten0=e?e.ten:'',cs=ten0?conOpts(ten0):[];
+ const F=[f2('ten','tob_ten',{t:'select',r:1,sec:'a',v:ten0,o:[['','—'],...A(D.ten).map(x=>[x.id,nm(x)])]}),f2('con','tob_con',{t:'select',sec:'a',v:e?e.con:(cs[0]?cs[0][0]:''),o:cs.length?cs:[['','—']]}),
+  f2('type','tob_type',{t:'select',sec:'a',v:e?e.type:'penalty',o:TOT.map(x=>[x[0],b(x[1],x[2])])}),f2('date','tob_date',{t:'date',sec:'a',v:e?e.date:today()}),f2('due','tob_due',{t:'date',sec:'a',v:e?e.due:today()}),
+  f2('net','tob_net',{t:'number',p:1,sec:'b',v:e?e.net:''}),f2('vatp','tob_vatp',{t:'number',p:1,sec:'b',v:e?e.vatp:0}),f2('vat','tob_vat',{ro:1,sec:'b',v:e?e.vat.toFixed(3):'0.000'}),f2('tot','tob_tot',{ro:1,sec:'b',v:e?e.tot.toFixed(3):'0.000'}),
+  f2('acc','tob_acc',{t:'select',sec:'b',v:e?e.acc:'oin',o:acOpts()}),f2('desc','tob_desc',{t:'memo',w:1,sec:'c',v:e?e.desc:''})];
+ form((e?b('تعديل التزام ','Edit obligation ')+e.no:b('التزام جديد على مستأجر','New tenant obligation')),F,v=>tobSave(v,e),(v,FF)=>{const cs2=v.ten?conOpts(v.ten):[];FF.find(x=>x.k=='con').o=cs2.length?cs2:[['','—']];v.con=cs2[0]?cs2[0][0]:''},calc,[['a',b('المستأجر والعقد','Tenant & contract'),'👤'],['b',b('المبلغ والحساب','Amount & account'),'💰'],['c',b('البيان','Description'),'📝',1]])};
+function tobSave(v,e){
+ const ten=+v.ten,c=g(D.con,+v.con);if(!ten||!c||c.ten!=ten)throw Error(b('اختر المستأجر وعقده','Select the tenant and the contract'));
+ const net=+(+v.net).toFixed(3);if(!(net>0)||!v.date)throw Error(t('err_req'));
+ const vr=Math.max(0,+v.vatp||0),vat=+(net*vr/100).toFixed(3),tot=+(net+vat).toFixed(3);
+ oinAcc();const ac=accOf(v.acc);if(!ac||!leaf(ac))throw Error(b('اختر حساب الإيراد','Select the credit account'));
+ const lk=lockE(v.date)||(e&&lockE(e.date));if(lk)throw Error(lk);
+ const u=g(D.units,c.unit)||{},tn=g(D.ten,ten),ty=TOT.find(x=>x[0]==v.type)||TOT[4],no=e?e.no:nx('OBL');
+ const da='التزام على المستأجر '+nm0(tn,'ar')+' — '+ty[1]+(v.desc?' — '+v.desc:'')+' ('+no+')',de='Tenant obligation '+nm0(tn,'en')+' — '+ty[2]+(v.desc?' — '+v.desc:'')+' ('+no+')';
+ const dm=[c.prop,c.unit,ten,c.id],cc=pcc(c.prop),nt=v.desc||'';
+ const lines=[['rec',tot,0,...dm,'',cc,nt],[ac.k,0,net,...dm,'',cc,nt]];if(vat>0)lines.push(['vo',0,vat,...dm,'',cc,nt]);
+ const rec={ten,con:c.id,prop:c.prop,unit:c.unit,type:v.type,date:v.date,due:v.due||v.date,net,vatp:vr,vat,tot,acc:ac.k,desc:v.desc||''};
+ if(e){const j=g(D.je,e.je);Object.assign(e,rec);if(j){Object.assign(j,{date:v.date,docDate:v.date,postDate:v.date,da,de,lines:lines.map(pad),mb:U0(),md:today()})}lg_('tob-edit',no+' '+tot)}
+ else{const o={id:nid(TOB()),no,...rec,by:U0(),at:today()};
+  o.je=post(v.date,da,de,lines,'TOB'+o.id,{auto:1,stype:14,docType:'OBL',docNo:no,ref:no,lk:{prop:c.prop,unit:c.unit,ten,con:c.id,obl:o.id}});TOB().push(o);lg_('tob-add',no+' '+tot)}
+ save()}
+const lockE=d=>D.lock&&d&&d<=D.lock?b('الفترة مقفلة حتى '+D.lock+' — لا يمكن التعديل أو الحذف','Period locked up to '+D.lock+' — cannot edit or delete'):'';
+const back=(p,no)=>{const n=+((String(no).match(/-(\d+)$/)||[])[1]);if(n&&(D.n[p]||0)==n)D.n[p]=n-1};
+window.tobSave=tobSave;
+const nm0=(x,l)=>x?(l=='ar'?x.nameAr||x.nameEn:x.nameEn||x.nameAr)||'':'';
+window.tobDel=function(id){const e=g(TOB(),id);if(!e)return;
+ if(SL().some(x=>x.ob=='o'+id))return toast(b('عليه تسويات — ألغِها من شاشة التسوية أولًا','It has settlements — undo them in the settlement screen first'));
+ const j=g(D.je,e.je),er=lockE(e.date)||(j&&lockE(j.date));if(er)return toast(er);
+ if(!confirm(b(`حذف الالتزام ${e.no} بمبلغ ${m(e.tot)}؟\nسيُحذف قيده المحاسبي. لا يمكن التراجع.`,`Delete obligation ${e.no} for ${m(e.tot)}?\nIts journal entry is removed. This cannot be undone.`)))return;
+ const sn=JSON.stringify(D);try{if(j){const i=D.je.indexOf(j);if(i>=0)D.je.splice(i,1);back('JV',j.no)}back('OBL',e.no);TOB().splice(TOB().indexOf(e),1);lg_('tob-del',e.no);save()}catch(x){D=JSON.parse(sn);save();return toast(x.message)}
+ go();toast(b('تم حذف الالتزام','Obligation deleted'))};
+window.tobStmt=function(ten){S.f.gl={acc:accOf('rec')?accOf('rec').id:'all',mode:'acc',tab:'led',hz:1,ty:'',stp:'',ten:+ten,uns:'show'};V='gl';go()};
+/* ---- screen ---- */
+S.tobF=S.tobF||{ten:''};
+window.tobFilt=v=>{S.tobF.ten=v;go()};
+VIEWS.tob=function(){
+ const td=today(),F=S.tobF.ten,rows=TOB().filter(o=>!o.del&&(!F||o.ten==+F)).slice().reverse();
+ const st=o=>{const r=obRem(o);return r<=.0005?['ok',b('مسدد','Settled')]:obApp(o)>.0005?['w',b('مسدد جزئيًا','Partly paid')]:(o.due<td?['er',b('متأخر','Overdue')]:['w',b('مفتوح','Open')])};
+ const T0=rows.reduce((z,o)=>z+o.tot,0),P0=rows.reduce((z,o)=>z+obApp(o),0);
+ const kp=[[b('عدد الالتزامات','Obligations'),rows.length],[b('إجمالي الالتزامات','Total charged'),m(T0)],[b('المسدد','Paid'),m(P0)],[b('المتبقي','Outstanding'),m(T0-P0)]];
+ const ten=[['',b('كل المستأجرين','All tenants')],...A(D.ten).map(x=>[x.id,nm(x)])];
+ return `<div class="bar"><h2>${t('tob')}</h2><span class="tools"><select onchange="tobFilt(this.value)">${ten.map(x=>`<option value="${E(x[0])}" ${String(x[0])==String(F)?'selected':''}>${E(x[1])}</option>`).join('')}</select> <button class="b" onclick="tobForm()">＋ ${b('التزام جديد','New obligation')}</button></span></div>
+ <div class="kp" style="display:flex;gap:10px;flex-wrap:wrap;margin:8px 0">${kp.map(k=>`<div class="k" style="min-width:150px"><span>${k[0]}</span><b>${k[1]}</b></div>`).join('')}</div>
+ <p class="mu" style="font-size:12.5px">${b('كل التزام يُنشئ قيدًا تلقائيًا (مدين ذمم المستأجر / دائن الحساب المختار) ويظهر في شاشة التسوية وفي كشف حساب المستأجر. يُسدَّد بتسويته مع قيد قبض يدوي من شاشة «التسوية».','Each obligation posts an automatic journal (Dr tenant receivable / Cr the chosen account) and appears in the settlement screen and the tenant statement. It is paid by settling it against a manual receipt journal in the “Settlement” screen.')}</p>`
+ +grid([t('no'),t('date'),b('الاستحقاق','Due'),t('ten'),b('العقار / الوحدة','Property / Unit'),b('النوع','Type'),t('desc2'),t('amount'),b('المسدد','Paid'),b('المتبقي','Remaining'),t('status'),''],rows.map(o=>{const s=st(o),u=g(D.units,o.unit)||{},p=g(D.props,o.prop);return `<tr><td>${E(o.no)}<td>${E(o.date)}<td>${E(o.due)}<td>${E(nm(g(D.ten,o.ten)))}<td>${E(nm(p))} / ${E(u.no||u.code||'')}<td>${E(typeLb(o.type))}<td>${E(o.desc)}<td>${m(o.tot)}<td>${m(obApp(o))}<td><b>${m(obRem(o))}</b><td><span class="rb ${s[0]=='ok'?'':'o'}">${s[1]}</span><td><button class="b s" onclick="rcOpen('tob',${o.id})">🖨 ${b('إشعار','Notice')}</button> <button class="b s" onclick="tobStmt(${o.ten})">${b('كشف الحساب','Statement')}</button> <button class="b s" onclick="openSetl('ten',${o.ten})">${b('تسوية','Settle')}</button> <button class="b s" onclick="tobForm(${o.id})">${t('edit')}</button> <button class="b s d" onclick="tobDel(${o.id})">${t('del')}</button>`}))};
+
+/* ---- quick lump-sum receipt journal (posted immediately, appears in settlement) ---- */
+Object.assign(T,{rc_ten:['المستأجر','Tenant'],rc_con:['العقد / الوحدة','Contract / Unit'],rc_date:['تاريخ الاستلام','Receipt date'],rc_amt:['إجمالي المبلغ المستلم','Total amount received'],rc_pm:['طريقة الاستلام / البنك','Method / bank'],rc_ref:['المرجع (رقم التحويل / الإيصال)','Reference (transfer / receipt no.)'],rc_notes:['ملاحظات','Notes']});
+window.rcForm=function(){if(!A(D.ten).length)return toast(b('أضف مستأجرًا أولًا','Add a tenant first'));
+ const ten0=S.sl&&S.sl.ty=='ten'&&S.sl.ent!==''?+S.sl.ent:'',cs=ten0?conOpts(ten0):[];
+ const F=[f2('ten','rc_ten',{t:'select',r:1,sec:'a',v:ten0,o:[['','—'],...A(D.ten).map(x=>[x.id,nm(x)])]}),f2('con','rc_con',{t:'select',sec:'a',v:cs[0]?cs[0][0]:'',o:cs.length?cs:[['','—']]}),
+  f2('date','rc_date',{t:'date',sec:'a',v:today()}),f2('amt','rc_amt',{t:'number',sec:'b',v:''}),f2('pm','rc_pm',{t:'select',sec:'b',v:'0',o:pmF().filter(x=>x[0]!=='1')}),f2('ref','rc_ref',{sec:'b',v:''}),f2('notes','rc_notes',{t:'memo',w:1,sec:'c',v:''})];
+ form(b('قيد قبض إجمالي من مستأجر','Lump-sum receipt journal'),F,rcSave,(v,FF)=>{const cs2=v.ten?conOpts(v.ten):[];FF.find(x=>x.k=='con').o=cs2.length?cs2:[['','—']];v.con=cs2[0]?cs2[0][0]:''},null,[['a',b('المستأجر والعقد','Tenant & contract'),'👤'],['b',b('المبلغ وطريقة الاستلام','Amount & method'),'💵'],['c',b('ملاحظات','Notes'),'📝',1]])};
+function rcSave(v){const ten=+v.ten,c=g(D.con,+v.con);if(!ten||!c||c.ten!=ten)throw Error(b('اختر المستأجر وعقده','Select the tenant and the contract'));
+ const amt=+(+v.amt).toFixed(3);if(!(amt>0)||!v.date)throw Error(t('err_req'));const lk=lockE(v.date);if(lk)throw Error(lk);
+ const pp=pmParse(v.pm),meth=pp.m==null?0:pp.m,ak=meth==0?'cash':'bnk',tn=g(D.ten,ten),dno_=dno('RCV',v.date),ref=v.ref||dno_;
+ const dm=[c.prop,c.unit,ten,c.id],cc=pcc(c.prop),nt=v.notes||'';
+ const mt=meth==0?['نقدًا','Cash']:[pp.bank?('تحويل '+pp.bank):'تحويل بنكي',pp.bank?('Transfer '+pp.bank):'Bank transfer'];
+ const da='قبض إجمالي من المستأجر '+nm0(tn,'ar')+' — '+mt[0]+' — '+ref+(nt?' — '+nt:''),de='Lump-sum receipt from tenant '+nm0(tn,'en')+' — '+mt[1]+' — '+ref+(nt?' — '+nt:'');
+ post(v.date,da,de,[[ak,amt,0,...dm,'',cc,nt,...(meth==2?bsubArr(2,pp.bank):[])],['rec',0,amt,...dm,'',cc,nt]],'JV',{auto:1,stype:10,docType:'RCV',docNo:dno_,ref,lk:{prop:c.prop,unit:c.unit,ten,con:c.id,rcp:ref,mrc:1}});
+ lg_('manual-receipt',dno_+' '+amt);save();if(S.sl){S.sl.ty='ten';S.sl.ent=ten}toast(b('تم تسجيل قيد القبض — ظهر في شاشة التسوية جهة التحصيل','Receipt journal posted — it now appears on the collection side of the settlement screen'))}
+window.rcSave=rcSave;
+/* the tenant/supplier settlement screen had lost its menu entry (VIEWS.bnk was later replaced by the bank-reconciliation centre): give it its own screen */
+T.setl=['تسوية المستأجرين والموردين','Tenant & supplier settlement'];try{ICO.setl='🤝'}catch(e){}
+try{if(GRP[2][2].indexOf('setl')<0){const k=GRP[2][2].indexOf('bnk');GRP[2][2].splice(k<0?GRP[2][2].length:k,0,'setl')}}catch(e){}
+VIEWS.setl=function(){BM='setl';return `<div class="bar noprint"><span class="tools"><button class="b s" onclick="rcForm()">＋ ${b('قيد قبض إجمالي من مستأجر','Lump-sum tenant receipt')}</button> <button class="b s" onclick="V='tob';go()">🧾 ${b('التزامات المستأجرين','Tenant obligations')}</button> <button class="b s" onclick="V='bnk';go()">🏦 ${b('مطابقة البنك','Bank reconciliation')}</button></span></div>`+vSetl()};
+openSetl=function(ty,ent){const z=S.sl;z.ty=ty;z.ent=ent;z.prop='';z.unit='';z.ob.clear();z.co.clear();BM='setl';V='setl';go()};
+
+/* ---- one-click account statements for tenants / suppliers ---- */
+window.supStmt=function(n){S.f.gl={acc:accOf('ap')?accOf('ap').id:'all',mode:'acc',tab:'led',hz:1,ty:'',stp:'',sup:n,uns:'show'};V='gl';go()};
+window.stmtPick=function(ty,v){if(v==='')return;ty=='ten'?tobStmt(v):supStmt(v)};
+const stmtBar=ty=>{const isT=ty=='ten',a=isT?A(D.ten).map(x=>[x.id,nm(x)]):supNames().map(x=>[x,x]);return `<div class="bar noprint" style="gap:8px"><b>📒 ${isT?b('كشف حساب مستأجر','Tenant statement of account'):b('كشف حساب مورد','Supplier statement of account')}</b><select onchange="stmtPick('${ty}',this.value)"><option value="">${b('— اختر —','— Select —')}</option>${a.map(x=>`<option value="${E(x[0])}">${E(x[1])}</option>`).join('')}</select></div>`};
+{const _t=VIEWS.tens;VIEWS.tens=function(){return stmtBar('ten')+_t.apply(this,arguments)};const _s=VIEWS.sups;VIEWS.sups=function(){return stmtBar('sup')+_s.apply(this,arguments)}}
+
+/* ---- printable debit notice for tenant obligations ---- */
+window.__ext=window.__ext||{};
+window.__ext.tob=function(s){const R=window.__RC,o=g(TOB(),s.id);if(!o)throw Error('not found');const c=R.co(),ten=g(D.ten,o.ten),con=g(D.con,o.con),u=g(D.units,o.unit),p=g(D.props,o.prop),paid=obApp(o),rem=obRem(o),vat=(o.vat||0)>0,code=R.vcode(['TOB',o.no,o.date,o.tot,o.ten,o.id].join('|')),j=g(D.je,o.je);
+ const stt=rem<=.0005?b('مسدد بالكامل','Fully settled'):paid>0?b('مسدد جزئيًا','Partly settled'):b('غير مسدد','Unpaid');
+ let h=R.header(c,b('نسخة المستأجر','Tenant copy'),o.no,o.date)+R.ribbon(vat?b('إشعار مديونية / فاتورة ضريبية','Debit notice / Tax invoice'):b('إشعار مديونية على المستأجر','Tenant debit notice'),vat?'Debit Notice / Tax Invoice':'Tenant Debit Notice')+(j&&(j.st==3||j.st==4)?R.voidBar(b('الإشعار ملغى','Notice cancelled')):'')
+ +R.kv([[b('رقم الإشعار','Notice no.'),o.no],[b('تاريخ الإصدار','Issue date'),o.date],[b('تاريخ الاستحقاق','Due date'),o.due],[b('نوع الالتزام','Obligation type'),typeLb(o.type)]])
+ +'<div class="sp"></div>'+R.kv([[b('السيد/السادة المستأجر','Tenant'),ten?nm(ten):'—'],[b('رقم الهوية / الجواز','ID / Passport'),ten?(ten.nid||ten.passport):''],[b('الجوال','Mobile'),ten?ten.mobile:''],[b('العنوان','Address'),ten?ten.addr:'']])
+ +'<div class="sp"></div>'+R.kv([[b('العقار','Property'),p?nm(p):''],[b('الوحدة','Unit'),u?u.no:''],[b('رقم العقد','Contract no.'),con?con.no:''],[b('فترة العقد','Contract period'),con?con.start+' → '+con.end:'']])
+ +R.sec(b('تفاصيل الالتزام','Obligation details'))+R.grid(['#',b('البيان','Description'),b('المبلغ قبل الضريبة','Before VAT'),b('الضريبة','VAT'),b('الإجمالي','Total')],[[1,E(o.desc||typeLb(o.type)),m(o.net),m(o.vat||0),m(o.tot)],{t:1,c:['',E(b('الإجمالي','Total')),m(o.net),m(o.vat||0),m(o.tot)]}],{w:[7,43,17,15,18]})
+ +'<div class="sp"></div><table class="amt"><tr><th style="width:38%">'+E(b('المبلغ المستحق','Amount due'))+'</th><th>'+E(b('المبلغ كتابةً','Amount in words'))+'</th></tr><tr><td class="amv">'+E(R.mm(o.tot))+'</td><td>'+E(R.words(o.tot))+'</td></tr></table>'
+ +'<div class="sp"></div>'+R.kv([[b('المسدد','Paid'),m(paid)],[b('المتبقي','Remaining'),m(rem)],[b('الحالة','Status'),stt],[b('الرقم الضريبي للجهة','Issuer tax no.'),c.tax||'—']])
+ +R.legal([['هذا إشعار بمديونية مستحقة على المستأجر بموجب عقد الإيجار رقم '+(con?con.no:'—')+' والتزاماته، وتُسدَّد في موعد أقصاه تاريخ الاستحقاق المبين أعلاه.','This is a notice of an amount due from the tenant under lease no. '+(con?con.no:'—')+' and its obligations, payable no later than the due date shown above.'],
+ ['يجوز للمستأجر الاعتراض كتابةً على هذا الإشعار خلال سبعة (7) أيام من استلامه مرفقًا بالمبررات، وإلا عُدّ الإشعار مقبولًا.','The tenant may object to this notice in writing, with reasons, within seven (7) days of receipt, failing which it is deemed accepted.'],
+ vat?['المبالغ أعلاه تتضمن ضريبة القيمة المضافة المفصّلة، والرقم الضريبي للجهة المصدرة: '+(c.tax||'—')+'.','The amounts above include the itemised value added tax. Issuer tax registration no.: '+(c.tax||'—')+'.']:null,
+ ['قد يترتب على التأخر في السداد اتخاذ الإجراءات المقررة في العقد والأنظمة السارية، مع حفظ كافة حقوق المؤجر.','Late payment may lead to the measures provided for in the lease and applicable regulations, with all of the lessor\'s rights reserved.'],R.ELEC,R.LAWC])
+ +R.sign([b('أعدّه (المحاسب)','Prepared by'),b('الختم','Stamp'),b('المدير المالي','Chief financial officer')],b('معتمد','Approved'),U0())+R.foot(code,U0());
+ return{html:R.wrap(h),title:b('إشعار مديونية ','Debit notice ')+o.no,file:'debit-notice-'+o.no}};
+})();
+</script>
+<script>
+/* ===== Documentation & compliance center: audit hash-chain, deletion archive, live legal/financial checks ===== */
+(function(){
+if(typeof VIEWS==='undefined'||typeof D==='undefined')return;
+/* ---- SHA-256 (sync) ---- */
+const K=[],H0=[];(()=>{let n=2,c=0;while(c<64){let p=1;for(let i=2;i*i<=n;i++)if(n%i==0){p=0;break}if(p){K.push(Math.floor((Math.pow(n,1/3)%1)*4294967296));if(c<8)H0.push(Math.floor((Math.pow(n,.5)%1)*4294967296));c++}n++}})();
+const rr=(x,n)=>(x>>>n)|(x<<(32-n));
+function sha(str){const s8=unescape(encodeURIComponent(String(str))),l=s8.length,w=[];for(let i=0;i<l;i++)w[i>>2]|=s8.charCodeAt(i)<<(24-(i%4)*8);w[l>>2]|=0x80<<(24-(l%4)*8);const N=(((l+8)>>6)+1)*16;for(let i=0;i<N;i++)w[i]=w[i]|0;w[N-1]=l*8;
+ let h=H0.slice();for(let j=0;j<N;j+=16){const W=new Array(64);for(let t2=0;t2<64;t2++){if(t2<16)W[t2]=w[j+t2];else{const a0=W[t2-15],a1=W[t2-2];W[t2]=(W[t2-16]+(rr(a0,7)^rr(a0,18)^(a0>>>3))+W[t2-7]+(rr(a1,17)^rr(a1,19)^(a1>>>10)))|0}}
+  let [a,b2,c,d,e,f,g2,hh]=h;for(let t2=0;t2<64;t2++){const T1=(hh+(rr(e,6)^rr(e,11)^rr(e,25))+((e&f)^(~e&g2))+K[t2]+W[t2])|0,T2=((rr(a,2)^rr(a,13)^rr(a,22))+((a&b2)^(a&c)^(b2&c)))|0;hh=g2;g2=f;f=e;e=(d+T1)|0;d=c;c=b2;b2=a;a=(T1+T2)|0}
+  h=[(h[0]+a)|0,(h[1]+b2)|0,(h[2]+c)|0,(h[3]+d)|0,(h[4]+e)|0,(h[5]+f)|0,(h[6]+g2)|0,(h[7]+hh)|0]}
+ return h.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('')}
+window.__sha=sha;
+/* ---- tamper-evident audit trail ---- */
+const body=x=>[x.t,x.u,x.a,x.r].join('\u241f');
+window.sealAL=function(){const al=D.al=D.al||[];let prev=al.length&&al[0].h?null:'GENESIS';for(let i=0;i<al.length;i++){const x=al[i];if(x.h){prev=x.h;continue}if(prev===null)prev='';x.p=prev;x.h=sha(prev+'|'+body(x));prev=x.h}};
+window.verAL=function(){sealAL();const al=D.al||[],bad=[];let prev=null;al.forEach((x,i)=>{if(sha((x.p||'')+'|'+body(x))!==x.h)bad.push([i,'edited']);else if(prev!==null&&x.p!==prev)bad.push([i,'gap']);prev=x.h});return{n:al.length,bad}};
+try{const _go=go;go=function(){try{sealAL()}catch(e){}return _go.apply(this,arguments)}}catch(e){}
+/* ---- log what the audit trail missed: journal approve / post / cancel / reverse ---- */
+try{const _ja=jact;jact=function(i,a){const j=g(D.je,i),no=j?j.no:i,st0=j?j.st:'';const r=_ja.apply(this,arguments);try{if(j&&j.st!==st0)aud('je-'+a,no+' '+st0+'→'+j.st)}catch(e){}return r}}catch(e){}
+/* ---- deletion archive (tombstones) ---- */
+const clone=o=>JSON.parse(JSON.stringify(o,(k,v)=>typeof v==='string'&&v.length>2000?'[attachment omitted]':v));
+const tomb=(kind,no,amt,snap)=>{(D.del=D.del||[]).push({t:new Date().toISOString(),u:(typeof U0=='function'?U0():'-'),k:kind,no:String(no||''),amt:+amt||0,snap:JSON.stringify(snap)});try{aud('archive-'+kind,no)}catch(e){}};
+function wrapDel(name,kind,find,noOf,amtOf){const o=window[name];if(typeof o!=='function'||o.__tomb)return;const w=function(id){const rec=find(id);if(!rec)return o.apply(this,arguments);const B={je:D.je.slice(),col:(D.col||[]).slice(),sch:(D.sch||[]).slice(),con:(D.con||[]).slice(),tob:(D.tob||[]).slice(),setl:(D.setl||[]).slice()};const r=o.apply(this,arguments);const gone={};let any=0;Object.keys(B).forEach(k=>{const rm=B[k].filter(x=>!(D[k]||[]).includes(x));if(rm.length){gone[k]=rm.map(clone);any=1}});if(any||!find(id))tomb(kind,noOf(rec),amtOf(rec),Object.assign({rec:clone(rec)},gone));return r};w.__tomb=1;window[name]=w}
+wrapDel('colDel','collection',id=>g(D.col,id),k=>k.rcp||k.no,k=>k.amt);
+wrapDel('conDel','contract',id=>g(D.con,id),c=>c.no,c=>c.rent*(c.months||1));
+wrapDel('tobDel','obligation',id=>g(D.tob||[],id),o=>o.no,o=>o.tot);
+/* ---- live checks ---- */
+const num=s=>{const m2=/^(.*?)(\d+)$/.exec(String(s||''));return m2?[m2[1],+m2[2],m2[2].length]:null};
+function seq(list,get,dd){const grp={},dup=[],gaps=[],done={};list.forEach(x=>{const v=get(x),n=num(v);if(!n||(dd&&done[v]))return;done[v]=1;const k=n[0];(grp[k]=grp[k]||{w:n[2],a:[]}).a.push([n[1],v])});
+ Object.keys(grp).forEach(k=>{const G=grp[k],seen={};G.a.forEach(([n,v])=>{if(seen[n])dup.push(v);seen[n]=1});const mx=Math.max(...G.a.map(x=>x[0]));for(let i=1;i<=mx;i++)if(!seen[i]&&gaps.length<40)gaps.push(k+String(i).padStart(G.w,'0'))});return{dup,gaps}}
+const fxN=a=>a.slice(0,12);
+window.cmpChecks=function(){
+ const C=[],add=(sev,ar,en,items,fix,cat)=>C.push({sev,ar,en,items:items||[],fix:fix||'',cat:cat||''});
+ const co=D.co||{},J=A(D.je||[]),lv=J.filter(j=>j.st==2||j.st==4),td=today();
+ const miss=[['name','اسم الجهة','Entity name'],['tax','الرقم الضريبي','Tax no.'],['addr','العنوان','Address'],['phone','الهاتف','Phone'],['cr','رقم السجل التجاري','Commercial reg. no.']].filter(x=>!(co[x[0]]||'').toString().trim());
+ add('h','بيانات الجهة المصدِرة للمستندات ناقصة (الاسم / الرقم الضريبي / السجل التجاري / العنوان / الهاتف) — تظهر في الإيصالات والتقارير','Issuer details incomplete (name / tax no. / CR / address / phone) — they print on receipts and reports',miss.map(x=>b(x[1],x[2])),'rcCo','doc');
+ /* numbering */
+ const allNos=[];J.forEach(j=>allNos.push(j.docNo));A(D.col||[]).forEach(k=>allNos.push(k.docNo,k.rcp));A(D.exp||[]).forEach(e=>{allNos.push(e.docNo,e.pv);(e.pays||[]).forEach(p=>allNos.push(p.pv))});A(D.con||[]).forEach(c=>allNos.push(c.docNo));const S1=seq(J,j=>j.no),S2=seq(allNos.filter(Boolean),x=>x,1),S3={dup:[],gaps:[]},S4={dup:[],gaps:[]},S5={dup:[],gaps:[]},S6=seq(A(D.tob||[]),o=>o.no);
+ const dups=[...S1.dup,...S2.dup,...S3.dup,...S4.dup,...S5.dup,...S6.dup];
+ add('h','أرقام مستندات مكررة (قيود / إيصالات / مصروفات / عقود)','Duplicate document numbers (journals / receipts / expenses / contracts)',dups,'','num');
+ const gaps=[...S1.gaps,...S2.gaps,...S3.gaps,...S4.gaps,...S5.gaps,...S6.gaps];
+ add('m','فجوات في تسلسل أرقام المستندات (الفجوة تحتاج تبريرًا موثقًا عند المراجعة الضريبية)','Gaps in document number sequences (a gap needs a documented explanation in a tax audit)',gaps,'','num');
+ /* journals */
+ add('h','قيود مرحّلة غير متوازنة','Unbalanced posted journals',lv.filter(j=>Math.abs(j.lines.reduce((z,l)=>z+(+l[1]||0)-(+l[2]||0),0))>.0005).map(j=>j.no),'gl','je');
+ add('h','قيود تشير إلى حسابات غير موجودة في دليل الحسابات','Journals referencing accounts missing from the chart',lv.filter(j=>j.lines.some(l=>!accOf(l[0]))).map(j=>j.no),'gl','je');
+ add('m','قيود يدوية بدون بيان وصفي','Manual journals without a description',lv.filter(j=>(j.stype||0)==0&&!(j.da||'').trim()&&!(j.de||'').trim()).map(j=>j.no),'jv','je');
+ add('m','قيود يدوية بلا مرفق مؤيِّد (فاتورة / إيصال / عقد)','Manual journals without supporting attachment',lv.filter(j=>(j.stype||0)==0&&j.src=='JV'&&!j.auto&&!(j.att&&(Array.isArray(j.att)?j.att.length:1))).map(j=>j.no),'jv','je');
+ add('m','قيود بتاريخ مستقبلي','Future-dated journals',lv.filter(j=>j.date>td).map(j=>j.no+' · '+j.date),'jv','je');
+ if(D.mc)add('h','قيود مُعتمدة من نفس مُنشئها (انتهاك فصل المهام)','Journals approved by their own creator (segregation of duties breach)',lv.filter(j=>j.cb&&j.cb!='System'&&(j.cb==j.ab||j.cb==j.pb)).map(j=>j.no+' · '+j.cb),'jv','ctl');
+ /* receipts & collections */
+ add('m','قيود فواتير مرافق قديمة (سجل المرافق) رُحّلت للذمم الدائنة بلا فاتورة مورد، فلا يمكن سدادها من شاشة المصروفات — اعكس القيد وأعد إدخاله كمصروف','Legacy utility-register payables posted without a supplier invoice (cannot be paid from Expenses) — reverse and re-enter as an expense',lv.filter(j=>/^R\d+$/.test(j.src||'')&&j.lines.some(l=>l[0]=='ap'&&l[2]>0)).map(j=>j.no),'jv','je');
+ add('h','تحصيلات بلا قيد يومية مرتبط','Collections without a linked journal',A(D.col||[]).filter(k=>!g(D.je,k.je)).map(k=>k.rcp||k.no),'cols','col');
+ add('h','تحصيلات مجموع تخصيصها على الأقساط لا يساوي المبلغ المستلم','Collections whose installment allocation ≠ amount received',A(D.col||[]).filter(k=>Math.abs((k.al||[]).reduce((z,a)=>z+a.a,0)-k.amt)>.0005&&(k.al||[]).length>0).map(k=>(k.rcp||k.no)+' · '+k.amt),'cols','col');
+ add('m','شيكات بدون رقم شيك / مرجع','Cheques without a cheque number / reference',A(D.col||[]).filter(k=>+k.meth==1&&!(k.ref||'').toString().trim()).map(k=>k.rcp||k.no),'cols','col');
+ add('m','تحصيلات بتحويل بنكي دون مرجع عملية','Bank-transfer receipts without a transaction reference',A(D.col||[]).filter(k=>+k.meth==2&&!(k.ref||'').toString().trim()).map(k=>k.rcp||k.no),'cols','col');
+ add('h','أقساط مسدّد منها أكثر من قيمتها','Installments paid beyond their value',A(D.sch||[]).filter(s=>s.paid>s.rent+s.vat+.0005).map(s=>{const c=g(D.con,s.con);return (c?c.no:s.con)+' #'+s.no}),'dues','col');
+ /* tax */
+ const vatCon=A(D.sch||[]).some(s=>s.vat>0)||A(D.tob||[]).some(o=>o.vat>0);
+ add('h','ضريبة مخرجات مُحمَّلة دون رقم تسجيل ضريبي للجهة','Output VAT charged without the entity tax registration number',vatCon&&!(co.tax||'').toString().trim()?[b('أدخل الرقم الضريبي في بيانات الجهة','Enter the tax number in entity details')]:[],'rcCo','tax');
+ add('h','مصروفات بضريبة مدخلات دون رقم فاتورة المورد أو رقمه الضريبي (خصم الضريبة يتطلب فاتورة ضريبية سليمة)','Input VAT expenses without supplier invoice no. / supplier tax no. (recovery needs a valid tax invoice)',A(D.exp||[]).filter(e=>e.tx>0&&(!(e.inv||'').toString().trim()||!((supFind(e.sup)||{}).tax||'').toString().trim())).map(e=>(e.docNo||e.no)+' · '+e.sup),'expenses','tax');
+ add('m','فواتير موردين مكررة (نفس المورد ورقم الفاتورة)','Duplicate supplier invoices (same supplier & invoice no.)',(()=>{const s={},o=[];A(D.exp||[]).forEach(e=>{if(!e.inv)return;const k=e.sup+'|'+e.inv;if(s[k])o.push(e.sup+' · '+e.inv);s[k]=1});return o})(),'expenses','tax');
+ add('m','نسب ضريبة غير معتادة (غير 0% أو 5%)','Unusual VAT rates (not 0% or 5%)',A(D.sch||[]).filter(s=>s.rent>0&&s.vat>0&&![0,5].includes(+(s.vat/s.rent*100).toFixed(1))).map(s=>{const c=g(D.con,s.con);return (c?c.no:s.con)+' #'+s.no}),'contracts','tax');
+ /* master data / contracts */
+ add('m','مستأجرون بدون رقم هوية أو جواز سفر (مطلوب لتوثيق العقد والإيصال)','Tenants without ID / passport (needed to evidence the lease and receipt)',A(D.ten||[]).filter(x=>!(x.nid||'').toString().trim()&&!(x.passport||'').toString().trim()).map(x=>nm(x)),'tenants','doc');
+ add('h','هوية مستأجر مكررة على أكثر من مستأجر','Same ID on more than one tenant',(()=>{const s={},o=[];A(D.ten||[]).forEach(x=>{const k=(x.nid||'').toString().trim();if(!k)return;if(s[k])o.push(nm(x)+' · '+k);s[k]=1});return o})(),'tenants','doc');
+ add('h','عقود تاريخ نهايتها قبل بدايتها أو بدون مستأجر / وحدة','Contracts with end ≤ start or missing tenant / unit',A(D.con||[]).filter(c=>c.end<=c.start||!g(D.ten,c.ten)||!g(D.units,c.unit)).map(c=>c.no),'contracts','doc');
+ add('h','عقود سارية متداخلة على نفس الوحدة','Overlapping active contracts on the same unit',(()=>{const o=[],a=A(D.con||[]).filter(c=>c.st==1);for(let i=0;i<a.length;i++)for(let k=i+1;k<a.length;k++)if(a[i].unit==a[k].unit&&a[i].start<a[k].end&&a[k].start<a[i].end)o.push(a[i].no+' ↔ '+a[k].no);return o})(),'contracts','doc');
+ add('m','موردون بدون رقم ضريبي','Suppliers without a tax number',A(D.sups||[]).filter(s=>!(s.tax||'').toString().trim()).map(s=>nm(s)),'sups','tax');
+ /* controls */
+ add('m','لم يُقفل أي فترة محاسبية (يُنصح بإقفال الشهور المنتهية لمنع التعديل بأثر رجعي)','No accounting period has been locked (lock closed months to prevent back-dated changes)',D.lock?[]:[b('الإدارة ← إقفال الفترة','Administration → Lock periods')],'adm','ctl');
+ add('m','الاعتماد المزدوج (Maker-Checker) غير مفعّل','Maker-checker approval is switched off',D.mc?[]:[b('فعّله من شاشة الإدارة','Enable it in Administration')],'adm','ctl');
+ const vr=verAL();add('h','سلسلة سجل التدقيق غير سليمة — تم تعديل أو حذف سجلات','Audit-trail chain is broken — records were edited or removed',vr.bad.map(x=>'#'+(x[0]+1)+' '+x[1]),'cmp','ctl');
+ return C};
+const W={h:12,m:4};
+window.cmpScore=function(C){C=C||cmpChecks();const bad=C.filter(c=>c.items.length);let s=100;bad.forEach(c=>s-=(c.sev=='h'?W.h:W.m)+Math.min(8,c.items.length>5?3:0));return{score:Math.max(0,Math.min(100,s)),h:bad.filter(c=>c.sev=='h').length,m:bad.filter(c=>c.sev=='m').length,ok:C.length-bad.length,n:C.length}};
+/* ---- screen ---- */
+(function(){const st=document.createElement('style');st.id='cmpcss';st.textContent='.cmks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}.cmk{background:var(--card,#fff);border:1px solid #e5e7eb;border-radius:12px;padding:10px 14px}.cml{font-size:.8em;color:#6b7280}.cmv{font-size:1.7em;font-weight:800}.cmtabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.cmtabs .b.on{background:#1e3a5f;color:#fff}.cmnote{font-size:.85em;color:#6b7280;margin:8px 0}details summary{cursor:pointer}';document.head.appendChild(st)})();
+Object.assign(T,{cmp:['مركز التوثيق والامتثال','Documentation & compliance center']});
+try{ICO.cmp='🛡️'}catch(e){}try{PCOL.cmp='#b91c1c'}catch(e){}
+try{if(GRP[2]&&GRP[2][2].indexOf('cmp')<0)GRP[2][2].push('cmp')}catch(e){}
+const dl=(name,txt)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
+window.cmpDl=function(w){const d=today();if(w=='al'){sealAL();dl('audit-trail-'+d+'.json',JSON.stringify({exported:new Date().toISOString(),by:U0(),verification:verAL(),entries:D.al||[]},null,1))}else if(w=='del')dl('deleted-documents-archive-'+d+'.json',JSON.stringify(D.del||[],null,1));else dl('compliance-report-'+d+'.json',JSON.stringify({exported:new Date().toISOString(),by:U0(),score:cmpScore(),checks:cmpChecks()},null,1));try{aud('export','compliance '+w)}catch(e){}};
+window.cmpVerify=function(){const v=(($('#cvc')||{}).value||'').trim().toUpperCase().replace(/\s+/g,''),out=$('#cvr');if(!out)return;if(!v){out.textContent='';return}
+ const hit=(window.__vcodes?__vcodes():[]).filter(x=>x.codes.some(c=>c.replace(/\s+/g,'')===v));
+ out.innerHTML=hit.length?hit.map(x=>'<span class="p2">✓ '+E(b('مستند صحيح مسجّل في النظام: ','Genuine document found in the system: '))+E(x.no)+' · '+E(x.d)+' · '+m(x.amt)+'</span>').join('<br>'):'<span class="p3">✗ '+E(b('لا يوجد مستند بهذا الرمز — قد يكون مزوّرًا أو معدّلًا أو صادرًا قبل اعتماد البصمة الجديدة','No document matches this code — it may be forged, altered, or issued before the new fingerprint scheme'))+'</span>';
+ try{aud('verify-doc',v+(hit.length?' ok':' no-match'))}catch(e){}};
+window.cmpGo=function(v){if(!v)return;V=v;go()};
+const fixLbl={rcCo:()=>b('بيانات الجهة','Entity details'),gl:()=>b('الأستاذ','Ledger'),jv:()=>b('القيود','Journals'),cols:()=>b('التحصيلات','Collections'),dues:()=>b('المستحقات','Dues'),expenses:()=>b('المصروفات','Expenses'),contracts:()=>b('العقود','Contracts'),tenants:()=>b('المستأجرون','Tenants'),sups:()=>b('الموردون','Suppliers'),adm:()=>b('الإدارة','Administration')};
+const VM={rcCo:'_',gl:'gl',jv:'je',cols:'col',dues:'col',expenses:'exp',contracts:'con',tenants:'tens',sups:'sups',adm:'adm'};
+window.cmpFix=function(k){if(k=='rcCo'){if(typeof window.rcCo=='function')window.rcCo();return}const v=VM[k];if(v&&VIEWS[v]){V=v;go()}};
+const tabs=()=>{const cur=S.cmpT||'chk';return `<div class="cmtabs noprint">${[['chk','🛡️',b('الفحوص الحية','Live checks')],['log','🔗',b('سجل التدقيق','Audit trail')],['del','🗄️',b('أرشيف المحذوفات','Deletion archive')],['pol','⚖️',b('السياسة والاحتفاظ','Policy & retention')]].map(x=>`<button class="b s ${cur==x[0]?'on':''}" onclick="S.cmpT='${x[0]}';go()">${x[1]} ${x[2]}</button>`).join(' ')}</div>`};
+const kpi=(l,v,c)=>`<div class="cmk" style="border-top:3px solid ${c}"><div class="cml">${l}</div><div class="cmv" style="color:${c}">${v}</div></div>`;
+function pChk(){const C=cmpChecks(),sc=cmpScore(C),col=sc.score>=90?'#059669':sc.score>=70?'#d97706':'#dc2626';
+ const rows=C.map(c=>{const bad=c.items.length>0,sv=c.sev=='h'?b('حرج','High'):b('متوسط','Medium'),dt=bad?`<details><summary>${E(String(c.items.length))} ${b('حالة','case(s)')}</summary><div style="font-size:.85em;line-height:1.7">${fxN(c.items).map(x=>E(x)).join('<br>')}${c.items.length>12?'<br>…':''}</div></details>`:'—';
+  return [`<span class="${bad?(c.sev=='h'?'p3':'p1'):'p2'}">${bad?'✗':'✓'}</span>`,E(b(c.ar,c.en)),`<span style="color:${c.sev=='h'?'#dc2626':'#d97706'}">${sv}</span>`,dt,bad&&c.fix&&VM[c.fix]!==undefined&&fixLbl[c.fix]?`<button class="b s noprint" onclick="cmpFix('${c.fix}')">${fixLbl[c.fix]()}</button>`:'']});
+ return `<div class="bar noprint" style="gap:8px;flex-wrap:wrap"><b>🔎 ${b('التحقق من مستند (إيصال / سند)','Verify a document (receipt / voucher)')}</b><input id="cvc" dir="ltr" placeholder="VR-XXXX-XXXX-XXXX-XXXX-XXXX" style="min-width:260px" onkeydown="if(event.key=='Enter')cmpVerify()"><button class="b s" onclick="cmpVerify()">${b('تحقق','Verify')}</button><span id="cvr"></span></div>`+`<div class="cmks">${kpi(b('درجة الامتثال','Compliance score'),sc.score+'%',col)}${kpi(b('فحوص ناجحة','Passed'),sc.ok+' / '+sc.n,'#059669')}${kpi(b('مخالفات حرجة','High findings'),sc.h,'#dc2626')}${kpi(b('ملاحظات متوسطة','Medium findings'),sc.m,'#d97706')}</div>`+
+ tb([b('الحالة','Status'),b('الفحص','Check'),b('الأهمية','Severity'),b('التفاصيل','Details'),b('معالجة','Fix')],rows)+`<p class="cmnote">${b('الفحوص تُحسب لحظيًا من البيانات الحالية ولا تغيّر شيئًا. الدرجة مؤشر داخلي وليست رأيًا قانونيًا أو تدقيقًا خارجيًا.','Checks are computed live from current data and change nothing. The score is an internal indicator, not legal advice or an external audit.')}</p>`}
+function pLog(){const v=verAL(),ok=!v.bad.length,al=(D.al||[]).slice(-150).reverse();
+ return `<div class="bar"><span class="${ok?'p2':'p3'}" style="padding:6px 12px;font-weight:700">${ok?'✓ '+b('السلسلة سليمة — لم يُكتشف أي تعديل','Chain intact — no tampering detected'):'✗ '+b('السلسلة مكسورة عند السجلات: ','Chain broken at records: ')+v.bad.slice(0,8).map(x=>'#'+(x[0]+1)).join(', ')}</span> <span>${v.n} ${b('سجل','records')}</span> <button class="b s noprint" onclick="cmpDl('al')">⬇ ${b('تنزيل سجل التدقيق','Download audit trail')}</button></div>`+
+ `<p class="cmnote">${b('كل سجل يحمل بصمة SHA-256 مرتبطة بالسجل السابق؛ أي تعديل أو حذف لسجل قديم يكسر السلسلة ويظهر هنا. يُنصح بتنزيل نسخة دورية وحفظها خارج النظام.','Every record carries a SHA-256 hash chained to the previous one; editing or removing an old record breaks the chain and is shown here. Download and keep a periodic copy outside the system.')}</p>`+
+ tb([b('الوقت','Time'),b('المستخدم','User'),b('الإجراء','Action'),b('المرجع','Reference'),b('البصمة','Hash')],al.map(x=>[E(String(x.t||'').slice(0,19).replace('T',' ')),E(x.u),E(x.a),E(x.r),`<code style="font-size:.75em">${E(String(x.h||'').slice(0,12))}</code>`]))}
+function pDel(){const d=(D.del||[]).slice().reverse();
+ return `<div class="bar"><span>${d.length} ${b('مستند محذوف مؤرشف','archived deleted documents')}</span> <button class="b s noprint" onclick="cmpDl('del')">⬇ ${b('تنزيل الأرشيف كاملًا (يشمل القيود المحذوفة)','Download full archive (includes deleted journals)')}</button></div>`+
+ `<p class="cmnote">${b('عند حذف تحصيل أو عقد أو التزام يُحفظ هنا نسخة كاملة بما فيها القيود والأقساط المحذوفة مع اسم المستخدم ووقت الحذف، للرجوع إليها عند المراجعة. يُفضَّل بدل الحذف إصدار قيد عكسي/إشعار دائن للمستندات المرحّلة.','Deleting a collection, contract or obligation keeps a full copy here — with the removed journals and schedule, the user and the time — for later review. For posted documents prefer a reversing entry / credit note over deletion.')}</p>`+
+ tb([b('الوقت','Time'),b('المستخدم','User'),b('النوع','Type'),b('الرقم','No.'),b('المبلغ','Amount'),b('محتوى النسخة','Archived content')],d.map(x=>{let s={};try{s=JSON.parse(x.snap)}catch(e){}return [E(x.t.slice(0,19).replace('T',' ')),E(x.u),E(x.k),E(x.no),m(x.amt),E(Object.keys(s).filter(k=>k!='rec').map(k=>k+':'+(s[k]||[]).length).join(' · '))]}))}
+function pPol(){const P=[[b('مدة الاحتفاظ','Retention'),b('تُحفظ الدفاتر والفواتير والعقود والإيصالات وسجل التدقيق مدةً لا تقل عن 10 سنوات (تحقّق من المدة السارية لدى مستشارك الضريبي/القانوني؛ سجلات العقارات قد تتطلب مدة أطول).','Keep ledgers, invoices, contracts, receipts and the audit trail for at least 10 years (confirm the current period with your tax / legal adviser; real-estate records may need longer).')],
+ [b('عدم الحذف','No deletion'),b('المستندات المرحّلة لا تُحذف؛ تُعالَج بقيد عكسي أو إشعار دائن مع بيان السبب. أي حذف يُؤرشف تلقائيًا في تبويب «أرشيف المحذوفات».','Posted documents are not deleted; correct them with a reversing entry or credit note with a reason. Any deletion is archived automatically in «Deletion archive».')],
+ [b('تسلسل الأرقام','Numbering'),b('الإيصالات والفواتير والقيود مرقّمة تسلسليًا دون تكرار؛ أي فجوة يجب توثيق سببها (إلغاء / خطأ إصدار).','Receipts, invoices and journals are numbered sequentially without duplicates; any gap must have a documented reason (void / issue error).')],
+ [b('الفاتورة الضريبية','Tax invoice'),b('للمعاملات الخاضعة للضريبة يلزم ظهور: اسم المورد ورقمه الضريبي وعنوانه، بيانات العميل، رقم تسلسلي، تاريخ، وصف، المبلغ قبل الضريبة، نسبة الضريبة ومبلغها. الإيصال يعرض الآن تفصيل الضريبة.','Taxable supplies must show: supplier name, tax no. & address, customer details, sequential number, date, description, amount before VAT, rate and VAT amount. The receipt now prints the VAT breakdown.')],
+ [b('فصل المهام','Segregation of duties'),b('فعّل الاعتماد المزدوج؛ لا يعتمد المستخدم قيدًا أنشأه بنفسه، وتُقفل الفترات المنتهية دوريًا.','Enable maker-checker; a user must not approve their own journal; lock closed periods regularly.')],
+ [b('النسخ الاحتياطي','Backups'),b('نزّل نسخة احتياطية شهرية على الأقل وخزّنها خارج النظام (سجل التدقيق + أرشيف المحذوفات + قاعدة البيانات).','Download at least a monthly backup and keep it off-system (audit trail + deletion archive + database).')],
+ [b('إخلاء مسؤولية','Disclaimer'),b('هذه الشاشة أداة رقابة داخلية ولا تُغني عن استشارة محاسب قانوني أو مستشار ضريبي معتمد.','This screen is an internal-control aid and does not replace a certified accountant or tax adviser.')]];
+ return `<div class="bar noprint"><button class="b s" onclick="cmpDl('rep')">⬇ ${b('تنزيل تقرير الامتثال','Download compliance report')}</button> <button class="b s" onclick="window.print()">🖨 ${b('طباعة','Print')}</button></div>`+tb([b('البند','Item'),b('المبدأ المعتمد','Adopted principle')],P.map(x=>[`<b>${E(x[0])}</b>`,E(x[1])]))}
+VIEWS.cmp=function(){const c=S.cmpT||'chk';return `<div class="bar"><h2>🛡️ ${t('cmp')}</h2></div>`+tabs()+(c=='log'?pLog():c=='del'?pDel():c=='pol'?pPol():pChk())};
+})();
+
+</script>
+
+<script>
 /* ===== Automatic tenant notices: collection reminders (7/4/1 days) + service-request messages ===== */
 (function(){
 /* ERP_MSG — premium bilingual (AR/EN) financial notices. Pure JS: used by the app and by the Apps Script automation. */
@@ -5910,6 +6244,7 @@ var BAR=function(paid,total,cur){total=+total||0;paid=+paid||0;if(total<=0)retur
  +'<div style="font-size:11.5px;color:'+MUT+';margin-top:6px" dir="ltr">'+grp(paid)+' / '+grp(total)+' '+esc(cur||'OMR')+'</div></td></tr>'};
 var BANK=function(b){if(!b||!(b.name||b.iban||b.acc))return '';var r=[];if(b.name)r.push(['Bank',esc(b.name),'البنك']);if(b.holder)r.push(['Account name',esc(b.holder),'اسم الحساب']);if(b.acc)r.push(['Account no.',num(esc(b.acc)),'رقم الحساب']);if(b.iban)r.push(['IBAN',num(esc(b.iban)),'رقم الآيبان']);if(b.ref)r.push(['Payment reference',num(esc(b.ref)),'مرجع الدفع']);
  return SEC('بيانات السداد','Payment details')+STMT(r)};
+var LEGAL=function(items,ref){items=items.filter(Boolean);return '<tr><td style="padding:18px 32px 0;font-family:'+FONT+'"><div style="border:1px solid '+LINE+';border-radius:10px;background:#fafbfd;padding:12px 14px"><div style="font-size:11px;font-weight:700;color:'+NAVY+';letter-spacing:.4px;margin-bottom:6px">LEGAL NOTES &nbsp;&middot;&nbsp; <span dir="rtl">ملاحظات قانونية</span></div>'+items.map(function(x,n){return '<div dir="rtl" style="text-align:right;font-size:11.5px;line-height:1.8;color:#334155">'+(n+1)+'. '+x[0]+'</div><div dir="ltr" style="text-align:left;font-size:10.5px;line-height:1.65;color:#64748b;margin-bottom:6px">'+(n+1)+'. '+x[1]+'</div>'}).join('')+(ref?'<div dir="ltr" style="margin-top:6px;border-top:1px dashed '+LINE+';padding-top:6px;font-size:10.5px;color:#64748b">Ref: '+esc(ref)+'</div>':'')+'</div></td></tr>'};
 var SIGN=function(d,dept){var co=d.co||{};return '<tr><td style="padding:24px 32px 6px;font-family:'+FONT+'"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top" style="font-size:13.5px;line-height:1.8;color:#334155"><div style="color:'+MUT+'">Yours faithfully,</div><div style="font-weight:700;color:'+NAVY+';font-size:15px">'+esc(coName(d))+'</div><div style="color:'+MUT+';font-size:12.5px">'+dept[1]+'</div></td>'
  +'<td valign="top" align="right" dir="rtl" style="font-size:13.5px;line-height:1.8;color:#334155;text-align:right"><div style="color:'+MUT+'">وتفضلوا بقبول فائق الاحترام،</div><div style="font-weight:700;color:'+NAVY+';font-size:15px">'+esc(coName(d))+'</div><div style="color:'+MUT+';font-size:12.5px">'+dept[0]+'</div></td></tr></table>'
  +((co.phone||co.email)?'<div style="margin-top:12px;padding:10px 14px;background:'+SOFT+';border:1px solid '+LINE+';border-radius:10px;font-size:12.5px;color:#334155;text-align:center">'+(co.phone?'&#9742; '+num(esc(co.phone)):'')+(co.phone&&co.email?' &nbsp;&nbsp;|&nbsp;&nbsp; ':'')+(co.email?'&#9993; '+num(esc(co.email)):'')+'</div>':'')+'</td></tr>'};
@@ -5943,11 +6278,18 @@ function reminder(d){
   +SEC('كشف الحساب','Account statement')+STMT(rows);
  if(d.next&&d.next.length){body+=SEC('جدول الأقساط القادمة','Upcoming installments')+GRID([['القسط','Inst.'],['الاستحقاق','Due date'],['المبلغ','Amount'],['الحالة','Status']],d.next.map(function(x){var ov=x.status=='overdue';return [num(x.no),dEn(x.due),mny(x.bal,cur),ov?'<span style="color:#b91c1c;font-weight:700">متأخر · Overdue</span>':(x.no==i.no?'<span style="color:'+NAVY+'">هذا القسط · This</span>':'<span style="color:'+MUT+'">قادم · Upcoming</span>')]}),d.next.map(function(x){return x.no}).indexOf(i.no))}
  if(d.prog)body+=BAR(d.prog.paid,d.prog.total,cur);
- body+=BANK(d.bank)+SIGN(d,['إدارة الحسابات — الذمم المدينة','Accounts Department — Receivables']);
+ var cT=(d.co&&d.co.tax)||'—',ref='NTC-'+d.con.no+'-I'+i.no+'-S'+d.stage+'-'+(d.asOf||'');
+ var LG=[['هذا إشعار آلي صادر من نظام الجهة بناءً على بيانات العقد والحساب المسجلة لديها بتاريخ '+dAr(d.asOf)+'؛ وإن كان السداد قد تم فيُرجى تزويدنا بإثباته ليُعتد به.','This is an automated notice issued from the issuer\'s system based on the lease and account records as at '+dEn(d.asOf)+'. If payment has already been made, please send us proof so that it can be credited.'],
+  ['يُسدَّد المبلغ وفق شروط عقد الإيجار، ولا يُعد أي سداد جزئي أو تأخر في المطالبة تنازلاً عن باقي المستحق أو عن أي حق للمؤجر.','Payment is due under the lease terms. No partial payment or delay in claiming constitutes a waiver of the balance or of any right of the lessor.'],
+  late?['إذا لم يتم السداد خلال سبعة (7) أيام من تاريخ هذا الإشعار، تحتفظ الجهة بحقها في اتخاذ الإجراءات المقررة في العقد والأنظمة السارية في سلطنة عُمان، بما في ذلك المطالبة بالمستحقات وما يترتب عليها من غرامات أو تكاليف منصوص عليها في العقد.','If payment is not made within seven (7) days of this notice, the issuer reserves the right to take the measures provided for in the lease and the regulations in force in the Sultanate of Oman, including claiming the amounts due and any penalties or costs stipulated in the lease.']:null,
+  ['لأي اعتراض على بيانات هذا الإشعار يُرجى إبلاغنا كتابةً خلال سبعة (7) أيام من استلامه.','Any objection to the details of this notice should be notified to us in writing within seven (7) days of receipt.'],
+  i.vat>0?['المبالغ المذكورة تتضمن ضريبة القيمة المضافة وفق التفصيل أعلاه، والرقم الضريبي للجهة المصدرة: '+esc(cT)+'.','The amounts include value added tax as itemised above. Issuer tax registration no.: '+esc(cT)+'.']:null,
+  ['تُرسل الإشعارات إلى البريد الإلكتروني ورقم الجوال المسجلين لدى الجهة؛ ويقع على المستأجر إبلاغنا بأي تغيير فيهما.','Notices are sent to the e-mail address and mobile number on file; the tenant must inform us of any change.']];
+ body+=BANK(d.bank)+LEGAL(LG,ref)+SIGN(d,['إدارة الحسابات — الذمم المدينة','Accounts Department — Receivables']);
  var sub='['+bEn+(d.stage<4?' '+d.stage+'/3':'')+'] Rent installment '+i.no+' — '+dEn(i.due)+' — '+money(bal,cur)+' — Unit '+u+' | '+bAr+' — القسط '+i.no+' — '+dAr(i.due);
  var html=SHELL(d,{pre:(late?'Overdue ':'Due ')+dEn(i.due)+' · '+money(bal,cur)+' · Lease '+d.con.no,docNo:d.con.no,date:d.asOf,asOf:d.asOf,body:body});
  var wa='*'+tAr+'* — '+bAr+'\n'+coName(d)+'\n\nالسيد/ة '+tn+' المحترم/ة،\nالقسط رقم '+i.no+ofA+' — عقد '+d.con.no+' — الوحدة '+u+'\n📅 الاستحقاق: '+dAr(i.due)+' ('+dayWord(d.days,'ar')+')\n• إجمالي القسط: '+money(tot,cur)+(i.paid>0?'\n• المسدد: '+money(i.paid,cur):'')+'\n• *الرصيد المستحق: '+money(bal,cur)+'*\n• إجمالي الرصيد على العقد: '+money(d.outstanding,cur)+'\n\nنرجو السداد في الموعد، وإن تم السداد يُرجى إرسال الإثبات.'
-  +'\n\n━━━━━━━━\n*'+tEn+'* — '+bEn+'\nDear '+te+',\nInstallment '+i.no+ofE+' — Lease '+d.con.no+' — Unit '+u+'\n📅 Due: '+dEn(i.due)+' ('+dayWord(d.days,'en')+')\n• Installment total: '+money(tot,cur)+(i.paid>0?'\n• Paid: '+money(i.paid,cur):'')+'\n• *Balance due: '+money(bal,cur)+'*\n• Total contract balance: '+money(d.outstanding,cur)+'\n\nKindly pay on time; if already paid, please send proof of payment.\n— '+coName(d)+' | Accounts';
+  +'\n\n━━━━━━━━\n*'+tEn+'* — '+bEn+'\nDear '+te+',\nInstallment '+i.no+ofE+' — Lease '+d.con.no+' — Unit '+u+'\n📅 Due: '+dEn(i.due)+' ('+dayWord(d.days,'en')+')\n• Installment total: '+money(tot,cur)+(i.paid>0?'\n• Paid: '+money(i.paid,cur):'')+'\n• *Balance due: '+money(bal,cur)+'*\n• Total contract balance: '+money(d.outstanding,cur)+'\n\nKindly pay on time; if already paid, please send proof of payment.\n— '+coName(d)+' | Accounts'+(late?'\n\n_إشعار رسمي بالتأخر: تحتفظ الجهة بكافة حقوقها وفق العقد والأنظمة السارية في سلطنة عُمان، وللاعتراض يُرجى الرد خلال 7 أيام. | Formal overdue notice: the issuer reserves all its rights under the lease and Omani regulations; please reply within 7 days to dispute._':'')+'\n_Ref: '+ref+'_';
  return{subject:sub,html:html,text:toText(html),wa:wa}}
 /* ---------- payment receipt (email body + A4 PDF) ---------- */
 function receipt(d){
@@ -5956,8 +6298,15 @@ function receipt(d){
  var det=[['Receipt no.',num('<b>'+esc(no)+'</b>'),'رقم الإيصال',0],['Receipt date',dEn(k.date),'تاريخ الإيصال',0],['Payment method',esc(meth[1]),'طريقة الدفع',0]];
  if(d.wordsAr){det.push(['Amount in words','<span style="font-size:12.5px">'+esc(d.wordsEn||'')+'</span>','المبلغ كتابةً',0])}
  if(k.ref)det.splice(3,0,[+k.meth==1?'Cheque no.':'Reference',num(esc(k.ref)),+k.meth==1?'رقم الشيك':'المرجع',0]);if(k.bank)det.splice(3,0,['Bank',esc(k.bank),'البنك',0]);
- var inst=d.inst||[];
+ var inst=d.inst||[];var vt=0;inst.forEach(function(r){if(r.vat>0&&r.tot>0)vt+=r.paid*r.vat/r.tot});vt=+vt.toFixed(3);var net=+(k.amt-vt).toFixed(3);
  var sum=[['Due before this receipt',mny(d.out,cur),'المستحق قبل هذا الإيصال',0],['Paid by this receipt',mny(k.amt,cur),'المسدد بهذا الإيصال',0],['Overdue after receipt',mny(d.after,cur),'المتأخر بعد الإيصال',d.after>0.0005?2:0],['Contract balance remaining',mny(d.totRem,cur),'المتبقي على العقد',1]];
+ var m2=+k.meth,cT2=(d.co&&d.co.tax)||'—';
+ var RL=[['يُثبت هذا الإيصال استلام المبلغ المذكور فقط، ولا يُعد مخالصة نهائية ولا إبراءً للذمة من أي مبالغ أخرى مستحقة بموجب عقد الإيجار أو الأنظمة السارية، وتظل جميع حقوق المؤجر محفوظة.','This receipt evidences receipt of the amount stated only. It is not a final discharge or release from any other sums due under the lease or applicable regulations, and all of the lessor\'s rights remain reserved.'],
+  m2==1?['الاستلام بموجب شيك مشروط بتحصيل قيمته فعليًا؛ وفي حال ارتداده أو عدم صرفه يُعد هذا الإيصال كأن لم يكن ويعود المبلغ مستحقًا بالكامل مع حفظ حق المؤجر في اتخاذ الإجراءات النظامية.','Receipt by cheque is conditional on actual clearance of its value; if it is returned or not honoured, this receipt is void and the full amount again falls due, without prejudice to the lessor\'s right to take legal action.']:m2==2?['الاستلام بالتحويل البنكي مشروط بورود المبلغ فعليًا في حساب المؤجر؛ وفي حال عدم الورود أو الإرجاع يُعد الإيصال كأن لم يكن.','Receipt by bank transfer is conditional on the amount actually reaching the lessor\'s account; if it does not arrive or is returned, this receipt is void.']:null,
+  ['يُخصَّص المبلغ على الأقساط المبينة أعلاه، ويظل أي رصيد متبقٍ مستحقًا في مواعيده المحددة في العقد.','The amount is applied to the installments shown above; any remaining balance stays payable on its contractual due dates.'],
+  vt>0?['المبالغ تتضمن ضريبة القيمة المضافة وفق التفصيل أعلاه، والرقم الضريبي للجهة المصدرة: '+esc(cT2)+'.','The amounts include value added tax as itemised above. Issuer tax registration no.: '+esc(cT2)+'.']:null,
+  ['على المستأجر مراجعة بيانات هذا الإيصال وإبلاغ الجهة كتابةً بأي خطأ خلال سبعة (7) أيام من استلامه، وإلا عُدّت البيانات صحيحة.','The tenant shall review this receipt and notify the issuer in writing of any error within seven (7) days of receipt, failing which the details are deemed correct.'],
+  ['صدر هذا المستند إلكترونيًا من نظام الجهة المصدرة ويخضع لقوانين سلطنة عُمان.','This document was issued electronically by the issuer\'s system and is governed by the laws of the Sultanate of Oman.']];
  var pA='السيد/ة <b>'+esc(tn)+'</b> المحترم/ة، تحية طيبة وبعد،<br>نشكركم على سداد دفعة الإيجار الخاصة بالعقد <b>'+esc(d.con&&d.con.no)+'</b> — الوحدة <b>'+esc(u)+'</b>'+(bA?' — '+esc(bA):'')+'. نفيدكم بأنه تم استلام المبلغ وتسجيله في حسابكم وفق التفاصيل أدناه، ونسخة الإيصال بصيغة PDF مرفقة للاحتفاظ بها.';
  var pE='Dear <b>'+esc(te)+'</b>,<br>Thank you for your rent payment for lease <b>'+esc(d.con&&d.con.no)+'</b> — Unit <b>'+esc(u)+'</b>'+(bE?' — '+esc(bE):'')+'. We confirm that the amount below has been received and recorded on your account. A PDF copy of the receipt is attached for your records.';
  var body=TITLE('green','تم الاستلام','Payment received','إيصال استلام دفعة إيجار','Rent payment receipt')+BI(pA,pE)
@@ -5966,9 +6315,9 @@ function receipt(d){
   +STRIP([['رقم العقد','Lease no.',num(esc(d.con&&d.con.no))],['الوحدة','Unit',num(esc(u))],['العقار','Property',esc(bA||bE||'—')]])
   +SEC('تفاصيل الدفعة','Payment details')+STMT(det.filter(function(r){return r[0]!='Amount in words'}))
   +SEC('الأقساط المسددة','Installments settled')+GRID([['القسط','Inst.'],['الاستحقاق','Due'],['قيمة القسط','Installment'],['المسدد الآن','Paid now'],['المتبقي','Remaining']],inst.map(function(r){return [num(r.no),dEn(r.due),mny(r.tot,cur),mny(r.paid,cur,0,'#166534'),r.rem<0.0005?'<span style="color:#166534;font-weight:700">مسدد · Paid</span>':mny(r.rem,cur)]}))
-  +SEC('ملخص الحساب','Account summary')+STMT(sum)+(d.prog?BAR(d.prog.paid,d.prog.total,cur):'')
+  +(vt>0?SEC('تفصيل ضريبة القيمة المضافة','VAT breakdown')+STMT([['Amount before VAT',mny(net,cur),'المبلغ قبل الضريبة',0],['VAT',mny(vt,cur),'ضريبة القيمة المضافة',0],['Total incl. VAT',mny(k.amt,cur),'الإجمالي شامل الضريبة',1],['Issuer tax no.',esc((d.co&&d.co.tax)||'—'),'الرقم الضريبي للجهة',0]]):'')+SEC('ملخص الحساب','Account summary')+STMT(sum)+(d.prog?BAR(d.prog.paid,d.prog.total,cur):'')
   +(k.notes?'<tr><td style="padding:14px 32px 0;font-family:'+FONT+'"><div style="background:'+SOFT+';border:1px solid '+LINE+';border-radius:10px;padding:10px 14px;font-size:13px;color:#334155"><b>ملاحظات · Notes:</b> '+esc(k.notes)+'</div></td></tr>':'')
-  +SIGN(d,['إدارة الحسابات — الذمم المدينة','Accounts Department — Receivables']);
+  +LEGAL(RL,'RCP-'+String(no))+SIGN(d,['إدارة الحسابات — الذمم المدينة','Accounts Department — Receivables']);
  var html=SHELL(d,{pre:'Receipt '+no+' · '+money(k.amt,cur)+' received · Unit '+u,docNo:no,date:k.date,asOf:k.date,body:body});
  /* A4 official receipt for the PDF attachment (simple table layout: converts cleanly) */
  var P=function(ar,en,v){return '<tr><td width="26%" style="padding:9px 10px;border:1px solid #d5dde8;background:#f4f7fb;font-size:12px;color:#475569">'+en+'</td><td style="padding:9px 12px;border:1px solid #d5dde8;font-size:13.5px;font-weight:700;text-align:center">'+v+'</td><td width="26%" dir="rtl" style="padding:9px 10px;border:1px solid #d5dde8;background:#f4f7fb;font-size:12.5px;color:#475569;text-align:right">'+ar+'</td></tr>'};
@@ -5980,8 +6329,9 @@ function receipt(d){
   +'<div style="font-size:13px;font-weight:bold;color:'+NAVY+';margin:16px 0 6px">الأقساط المسددة &nbsp;·&nbsp; Installments settled</div>'
   +'<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>'+['القسط · Inst.','الاستحقاق · Due','قيمة القسط · Installment','المسدد الآن · Paid now','المتبقي · Remaining'].map(function(h){return '<td align="center" style="padding:7px 5px;background:'+NAVY+';color:#fff;font-size:10.5px">'+h+'</td>'}).join('')+'</tr>'
   +inst.map(function(r){return '<tr>'+[r.no,dEn(r.due),grp(r.tot),'<b>'+grp(r.paid)+'</b>',r.rem<0.0005?'Paid · مسدد':grp(r.rem)].map(function(c){return '<td align="center" style="padding:7px 5px;border:1px solid #d5dde8;font-size:12.5px">'+c+'</td>'}).join('')+'</tr>'}).join('')+'</table>'
-  +'<table width="100%" cellpadding="0" cellspacing="0" style="margin-top:14px;border-collapse:collapse">'+P('المستحق قبل هذا الإيصال','Due before this receipt',grp(d.out)+' '+esc(cur))+P('المتأخر بعد الإيصال','Overdue after receipt',grp(d.after)+' '+esc(cur))+P('المتبقي على العقد','Contract balance remaining','<span style="font-size:15px">'+grp(d.totRem)+' '+esc(cur)+'</span>')+'</table>'
+  +'<table width="100%" cellpadding="0" cellspacing="0" style="margin-top:14px;border-collapse:collapse">'+P('المستحق قبل هذا الإيصال','Due before this receipt',grp(d.out)+' '+esc(cur))+P('المتأخر بعد الإيصال','Overdue after receipt',grp(d.after)+' '+esc(cur))+P('المتبقي على العقد','Contract balance remaining','<span style="font-size:15px">'+grp(d.totRem)+' '+esc(cur)+'</span>')+(vt>0?P('المبلغ قبل الضريبة','Amount before VAT',grp(net)+' '+esc(cur))+P('ضريبة القيمة المضافة','VAT',grp(vt)+' '+esc(cur))+P('الرقم الضريبي للجهة','Issuer tax no.',esc((d.co&&d.co.tax)||'—')):'')+'</table>'
   +(k.notes?'<div style="margin-top:10px;font-size:12px;color:#334155"><b>ملاحظات · Notes:</b> '+esc(k.notes)+'</div>':'')
+  +'<div style="margin-top:14px;border:1px solid #d5dde8;background:#fafbfd;padding:8px 10px;font-size:9.5px;line-height:1.6;color:#475569">'+RL.filter(Boolean).map(function(x,n){return '<div dir="rtl" style="text-align:right">'+(n+1)+'. '+x[0]+'</div><div dir="ltr" style="text-align:left;color:#64748b;margin-bottom:4px">'+(n+1)+'. '+x[1]+'</div>'}).join('')+'</div>'
   +'<table width="100%" cellpadding="0" cellspacing="0" style="margin-top:26px"><tr>'+[['المحاسب','Accountant'],['المستلم','Received by'],['الختم','Stamp']].map(function(s){return '<td width="33%" align="center" style="padding:0 8px"><div style="height:46px;border-bottom:1px solid #94a3b8"></div><div style="font-size:11.5px;color:#475569;margin-top:5px">'+s[0]+' · '+s[1]+'</div></td>'}).join('')+'</tr></table>'
   +'<div style="margin-top:22px;border-top:1px solid #d5dde8;padding-top:8px;font-size:10px;color:#94a3b8;text-align:center">هذا الإيصال صادر إلكترونيًا من نظام إدارة العقارات &nbsp;·&nbsp; This receipt was generated electronically by the property management system'+((d.co&&d.co.phone)?' &nbsp;·&nbsp; '+esc(d.co.phone):'')+'</div></div></body></html>';
  var wa='*إيصال استلام دفعة إيجار*\n'+coName(d)+'\n\nالسيد/ة '+tn+' المحترم/ة،\nتم استلام دفعتكم — عقد '+(d.con&&d.con.no)+' — الوحدة '+u+'\n🧾 رقم الإيصال: *'+no+'*\n📅 التاريخ: '+dAr(k.date)+'\n💵 المبلغ المستلم: *'+money(k.amt,cur)+'*\n💳 الدفع: '+meth[0]+'\n• المتأخر بعد الإيصال: '+money(d.after,cur)+'\n• المتبقي على العقد: '+money(d.totRem,cur)+'\n\nشكراً لكم.'
@@ -6033,7 +6383,7 @@ const RD=()=>{const r=D.rmd=D.rmd||{};r.cfg=r.cfg||{};if(!r.cfg.days)r.cfg.days=
 const DAYS=()=>RD().cfg.days.map(Number).filter(x=>x>0).sort((a,z)=>z-a).slice(0,3);
 const dnum=s=>Math.round((Date.parse(s+'T00:00:00Z')-Date.parse(today()+'T00:00:00Z'))/864e5);
 const cur=()=>(D.co&&D.co.cur)||'OMR';
-const coD=()=>({name:(D.co&&D.co.name)||'',phone:(RD().cfg.phone||(D.sr&&D.sr.cfg&&D.sr.cfg.phone)||'')});
+const coD=()=>({name:(D.co&&D.co.name)||'',tax:(D.co&&D.co.tax)||'',phone:(RD().cfg.phone||(D.sr&&D.sr.cfg&&D.sr.cfg.phone)||'')});
 const stageOf=days=>{const ds=DAYS();for(let i=0;i<ds.length;i++){const hi=ds[i],lo=ds[i+1]||0;if(days<=hi&&days>lo)return i+1}return 0};
 const waNum=ph=>{let d=String(ph||'').replace(/\D/g,'');if(d.length==8)d='968'+d;return d};
 function rows(){const out=[];A(D.con).filter(c=>ACT.includes(c.st)).forEach(c=>{const sc=D.sch.filter(s=>s.con==c.id).sort((a,z)=>a.no-z.no),tn=g(D.ten,c.ten),u=g(D.units,c.unit),p=g(D.props,c.prop||(u&&u.prop));
