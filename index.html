@@ -2447,22 +2447,24 @@ const ELEC=['صدر هذا المستند إلكترونيًا من نظام ا�
 const trail=j=>{const w=(u,d)=>u?(u+(d?' · '+d:'')):'—';return sec(b('مسار الاعتماد والتدقيق','Approval & audit trail'))+kv([[b('أنشأه','Created by'),w(j.cb,j.cd)],[b('اعتمده','Approved by'),w(j.ab,j.ad)],[b('رحّله','Posted by'),w(j.pb,j.pd)],[b('الحالة','Status'),lb(ST,j.st)+(j.rev&&g(D.je,j.rev)?' → '+g(D.je,j.rev).no:'')+(j.rof&&g(D.je,j.rof)?' ← '+g(D.je,j.rof).no:'')]])+(j.att&&(Array.isArray(j.att)?j.att.length:1)?kv([[b('المرفقات المؤيدة','Supporting attachments'),String(Array.isArray(j.att)?j.att.length:1)]],1):'')};
 
 const nowS=()=>{const n=new Date(),p2=x=>String(x).padStart(2,'0');return `${today()} ${p2(n.getHours())}:${p2(n.getMinutes())}`};
-const CSS=`.rcx,.rcx *{box-sizing:border-box}.rcx{width:210mm;background:#fff;color:#111;font:14pt/1.45 Tahoma,'Segoe UI',Arial,sans-serif;padding:6mm;margin:0 auto}
+const CSS=`.rcx,.rcx *{box-sizing:border-box}.rcx{width:210mm;background:#fff;color:#0f172a;font:14pt/1.5 'Segoe UI',Tahoma,Arial,sans-serif;padding:6mm;margin:0 auto;position:relative;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rcx .wmk{position:absolute;top:38%;left:-10%;right:-10%;text-align:center;transform:rotate(-26deg);font-size:58pt;font-weight:700;letter-spacing:3px;color:rgba(11,22,52,.045);pointer-events:none;z-index:0;white-space:nowrap}
+.rcx .frame{position:relative;z-index:1}
 .rcx table{width:100%;border-collapse:collapse;table-layout:fixed;margin:0}
 .rcx td,.rcx th{text-align:center!important;vertical-align:middle!important;font-size:14pt!important;font-weight:400;padding:5px 6px;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;max-width:none!important;height:auto!important;word-wrap:break-word;overflow-wrap:anywhere;line-height:1.45!important;position:static!important;box-shadow:none!important;background-image:none}
-.rcx th{font-size:16pt!important;font-weight:700!important;background:${BLUE}!important;color:#fff!important;border:1px solid ${BLUE}}
-.rcx td{border:1px solid ${LINE};background:#fff;color:#111}
+.rcx th{font-size:13.5pt!important;font-weight:700!important;background:#eef2f9!important;color:${NAVY}!important;border:0;border-bottom:2px solid ${GOLD};letter-spacing:.2px}
+.rcx td{border:0;border-bottom:1px solid ${LINE};background:transparent;color:#0f172a;font-variant-numeric:tabular-nums}
 .rcx .h{font-size:16pt!important;font-weight:700!important}
-.rcx .frame{border:3px solid ${NAVY};outline:1px solid ${GOLD};outline-offset:-7px}.rcx .frame>tbody>tr>td{border:0;padding:9px 11px;text-align:center}
+.rcx .frame{border:3px solid ${NAVY};outline:1px solid ${GOLD};outline-offset:-7px;border-radius:6px;background:transparent}.rcx .frame>tbody>tr>td{border:0;padding:9px 11px;text-align:center}
 .rcx .hdr td{border:0;padding:4px 6px}.rcx .hdr .hl,.rcx .hdr .hr{width:36%}.rcx .hdr .hm{width:28%}
 .rcx .hdr{border-bottom:3px solid ${GOLD}}
 .rcx .rib td{border:0;background:${NAVY}!important;color:#fff!important;padding:7px}.rcx .rib td.h{border-bottom:2px solid ${GOLD}}
-.rcx .sec td{border:0;border-inline-start:6px solid ${GOLD};background:${SOFT}!important;color:${NAVY};font-size:16pt!important;font-weight:700!important;padding:4px 10px}
-.rcx .amt th{background:${NAVY}!important}.rcx .amt td.amv{background:#FFF6DC!important;border:2px solid ${GOLD};color:${NAVY};font-size:16pt!important;font-weight:700!important}
-.rcx .zb td{background:${ZEB}}.rcx tr.tt td{background:${TOT}!important;border-top:2px solid ${NAVY}}
+.rcx .sec td{border:0;border-inline-start:6px solid ${GOLD};background:linear-gradient(90deg,#eef2f9,#fff)!important;color:${NAVY};font-size:15pt!important;font-weight:700!important;padding:5px 12px;letter-spacing:.3px}
+.rcx .amt th{background:${NAVY}!important;color:#fff!important;border-bottom:2px solid ${GOLD}}.rcx .amt td.amv{background:linear-gradient(180deg,#fffaf0,#fff3d4)!important;border:2px solid ${GOLD};color:${NAVY};font-size:21pt!important;font-weight:700!important;letter-spacing:.5px}
+.rcx .zb td{background:#f8fafc}.rcx tr.tt td{background:#e8eef8!important;border-top:2px solid ${NAVY};font-weight:700}
 .rcx .sp{height:9px;line-height:9px;font-size:2pt}
-.rcx .sig td{height:30mm;border:1px solid ${LINE}}.rcx .stamp{display:inline-block;width:32mm;height:32mm;border:3px double ${BLUE};border-radius:50%;color:${BLUE};padding-top:7mm;transform:rotate(-8deg);line-height:1.25}.rcx .stamp span{display:block;font-size:14pt!important;font-weight:400}.rcx .stamp .h{font-size:16pt!important;font-weight:700!important}
-.rcx .ftr td{border:0;border-top:2px solid ${NAVY};color:#444;padding-top:5px}
+.rcx .sig td{height:30mm;border:1px dashed #cbd5e1;background:#fcfdff}.rcx .stamp{display:inline-block;width:32mm;height:32mm;border:3px double ${BLUE};border-radius:50%;color:${BLUE};padding-top:7mm;transform:rotate(-8deg);line-height:1.25}.rcx .stamp span{display:block;font-size:14pt!important;font-weight:400}.rcx .stamp .h{font-size:16pt!important;font-weight:700!important}
+.rcx .ftr td{border:0;border-top:2px solid ${NAVY};color:#334155;padding-top:6px;font-size:11.5pt!important;vertical-align:middle!important}.rcx .ftr td.qc{width:30mm;padding:6px 0 0}.rcx .ftr td.qc svg{display:block;margin:0 auto;border:1px solid #cbd5e1;border-radius:4px;padding:2px;background:#fff}.rcx .ftr td.ql{text-align:start!important;line-height:1.7}.rcx .ftr td.ql b{font-weight:700!important;color:#0b1634;letter-spacing:.6px;direction:ltr;unicode-bidi:embed}.rcx .ftr td.ql small{display:block;font-size:9.5pt;color:#64748b}
 .rcx .ok{color:#047857}.rcx .bad{color:#b91c1c}
 .rcx .badge{display:inline-block;padding:1px 12px;border:2px solid ${GOLD};border-radius:99px;color:${NAVY};font-size:16pt!important;font-weight:700!important;background:#FFF6DC}
 .rcx .wm{position:absolute}
@@ -2472,15 +2474,16 @@ const CSS=`.rcx,.rcx *{box-sizing:border-box}.rcx{width:210mm;background:#fff;co
 .rcx .iss{display:inline-block;margin:3px 0;padding:0 10px;border:1.5px solid #b45309;color:#b45309;border-radius:6px;font-size:11pt!important;font-weight:700}
 .rcx .fp td{border:0;font-size:8pt!important;color:#555;word-break:break-all;direction:ltr!important}`;
 const EMB=`<svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="${NAVY}" stroke="${GOLD}" stroke-width="3"/><rect x="18" y="22" width="12" height="24" fill="#fff"/><rect x="32" y="14" width="14" height="32" fill="${GOLD}"/><g fill="${NAVY}"><rect x="21" y="26" width="3" height="3"/><rect x="25" y="26" width="3" height="3"/><rect x="21" y="32" width="3" height="3"/><rect x="25" y="32" width="3" height="3"/><rect x="35" y="19" width="3" height="3"/><rect x="40" y="19" width="3" height="3"/><rect x="35" y="25" width="3" height="3"/><rect x="40" y="25" width="3" height="3"/></g><rect x="14" y="46" width="36" height="3" fill="#fff"/></svg>`;
-const kv=(pairs,cols)=>{pairs=pairs.filter(Boolean);cols=cols||4;let o='';for(let i=0;i<pairs.length;i+=cols){const ch=pairs.slice(i,i+cols);o+=`<table><tr>${ch.map(p=>`<th>${E(p[0])}</th>`).join('')}</tr><tr>${ch.map(p=>`<td>${p[2]?p[1]:q(p[1])}</td>`).join('')}</tr></table>`}return o};
+const kv=(pairs,cols)=>{pairs=pairs.filter(Boolean);cols=cols||4;let o='';for(let i=0;i<pairs.length;i+=cols){const ch=pairs.slice(i,i+cols);o+=`<table><tr>${ch.map(p=>`<th>${E(p[0])}</th>`).join('')}</tr><tr>${ch.map(p=>`<td>${p[2]?p[1]:(/^[A-Za-z0-9]{1,6}(-[A-Za-z0-9]+){1,3}$/.test(String(p[1]))&&String(p[1]).length>10?'<span style="white-space:nowrap;font-size:12pt">'+E(p[1])+'</span>':q(p[1]))}</td>`).join('')}</tr></table>`}return o};
 const sec=t2=>`<div class="sp"></div><table class="sec"><tr><td>${E(t2)}</td></tr></table><div class="sp"></div>`;
 const grid=(head,rows,o)=>{o=o||{};const w=o.w;return `<table>${w?`<colgroup>${w.map(x=>`<col style="width:${x}%">`).join('')}</colgroup>`:''}<thead><tr>${head.map(x=>`<th>${E(x)}</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>`<tr class="${r.t?'tt':i%2?'zb':''}">${(r.c||r).map(x=>`<td>${x==null||x===''?'—':/^[\d,.\-]+$/.test(String(x))?'<span style="white-space:nowrap">'+x+'</span>':x}</td>`).join('')}</tr>`).join('')}</tbody></table>`};
 function header(c,copy,no,date){const t2=[c.name?`<span class="h">${E(c.name)}</span>`:'',c.tax?E(b('الرقم الضريبي: ','Tax no.: ')+c.tax):'',c.cr?E(b('السجل التجاري: ','CR no.: ')+c.cr):'',c.addr?E(c.addr):'',[c.phone,c.email].filter(Boolean).map(E).join(' · ')].filter(Boolean).join('<br>');
  return `<table class="hdr"><tr><td class="hl">${t2||`<span class="h">${E(t('app'))}</span>`}</td><td class="hm">${EMB}</td><td class="hr"><span class="badge">${E(copy)}</span><br><span class="iss">${E(issLbl())}</span><br>${E(b('رقم: ','No.: '))}${E(no)}<br>${E(date)}</td></tr></table>`}
 const ribbon=(ar,en)=>`<div class="sp"></div><table class="rib"><tr><td class="h">${E(ar)}</td></tr><tr><td>${E(en)}</td></tr></table><div class="sp"></div>`;
 function sign(labels,stampTxt,by){return `<div class="sp"></div><table class="sig"><tr>${labels.map(x=>`<th>${E(x)}</th>`).join('')}</tr><tr>${labels.map((x,i)=>i==1&&stampTxt?`<td><div class="stamp"><span>${E((co().name||t('app')).slice(0,18))}</span><span class="h">${E(stampTxt)}</span></div></td>`:`<td>${i==0&&by?E(by):''}<div class="sl">${E(b('الاسم والصفة: ............','Name & capacity: ............'))}<br>${E(b('التاريخ: ....../....../......','Date: ....../....../......'))}</div></td>`).join('')}</tr></table>`}
-function foot(code,who){const fp=VH[code]?`<div class="sp"></div><table class="fp"><tr><td>${E(b('بصمة المستند (SHA-256): ','Document fingerprint (SHA-256): '))}${E(VH[code])}</td></tr></table>`:'';return fp+`<div class="sp"></div><table class="ftr"><tr><td>${E(b('رمز التحقق: ','Verification code: '))}<b style="font-weight:400">${E(code)}</b></td><td>${E(b('صدر إلكترونيًا في ','Issued electronically on '))}${E(nowS())} · ${E(who)}</td></tr></table>`}
-const wrap=(inner)=>`<div class="rcx" dir="${L=='ar'?'rtl':'ltr'}"><table class="frame"><tr><td>${inner}</td></tr></table></div>`;
+function foot(code,who){const fp=VH[code]?`<div class="sp"></div><table class="fp"><tr><td>${E(b('بصمة المستند (SHA-256): ','Document fingerprint (SHA-256): '))}${E(VH[code])}</td></tr></table>`:'';let qv='';try{qv=window.__qr?window.__qr('VERIFY|'+code+'|'+(VH[code]||'').slice(0,16)+'|'+(co().name||'')+'|'+today(),84):''}catch(e){}
+ return fp+`<div class="sp"></div><table class="ftr"><tr>${qv?`<td class="qc">${qv}</td>`:''}<td class="ql">${E(b('رمز التحقق: ','Verification code: '))}<b>${E(code)}</b><br>${E(b('صدر إلكترونيًا في ','Issued electronically on '))}${E(nowS())} · ${E(who)}<small>${E(b('امسح الرمز أو أدخل رمز التحقق في «مركز التوثيق ← التحقق من مستند» للتأكد من صحة المستند.','Scan the code or enter the verification code in “Compliance centre → Verify a document” to confirm authenticity.'))}</small></td></tr></table>`}
+const wrap=(inner)=>`<div class="rcx" dir="${L=='ar'?'rtl':'ltr'}"><div class="wmk">${E((co().name||t('app')).slice(0,40))}</div><table class="frame"><tr><td>${inner}</td></tr></table></div>`;
 /* ---------- journal block (accountant) ---------- */
 function jeBlock(j,title){const r=jeBlock0(j,title);return r+(j?trail(j):'')}
 function jeBlock0(j,title){if(!j)return'';const N=(a,id)=>id&&g(a,id)?nm(g(a,id)):'',tl=j.lines.reduce((x,l)=>x+(+l[1]||0),0),tc=j.lines.reduce((x,l)=>x+(+l[2]||0),0),ok=Math.abs(tl-tc)<.0005;
@@ -6420,6 +6423,14 @@ var BAR=function(paid,total,cur){total=+total||0;paid=+paid||0;if(total<=0)retur
  +'<div style="font-size:11.5px;color:'+MUT+';margin-top:6px" dir="ltr">'+grp(paid)+' / '+grp(total)+' '+esc(cur||'OMR')+'</div></td></tr>'};
 var BANK=function(b){if(!b||!(b.name||b.iban||b.acc))return '';var r=[];if(b.name)r.push(['Bank',esc(b.name),'البنك']);if(b.holder)r.push(['Account name',esc(b.holder),'اسم الحساب']);if(b.acc)r.push(['Account no.',num(esc(b.acc)),'رقم الحساب']);if(b.iban)r.push(['IBAN',num(esc(b.iban)),'رقم الآيبان']);if(b.ref)r.push(['Payment reference',num(esc(b.ref)),'مرجع الدفع']);
  return SEC('بيانات السداد','Payment details')+STMT(r)};
+var TRACK=function(stage,late){var L2=[['تذكير مسبق','Advance'],['تذكير ثانٍ','Second'],['إشعار أخير','Final'],[late?'متأخر':'مستحق','Due']],cur=Math.max(1,Math.min(4,stage||1));
+ return '<tr><td style="padding:16px 32px 0;font-family:'+FONT+'"><div style="font-size:10.5px;letter-spacing:.9px;text-transform:uppercase;color:'+MUT+';margin-bottom:7px;text-align:center">Notice stage &nbsp;&middot;&nbsp; مرحلة الإشعار</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+ +L2.map(function(x,i){var n=i+1,done=n<cur,on=n==cur,col=on?(late||cur==4?'#b91c1c':GOLD):(done?NAVY:LINE),tc=on?(late||cur==4?'#991b1b':NAVY):(done?NAVY:'#94a3b8');
+  return '<td width="25%" align="center" valign="top" style="padding:0 3px"><div style="height:5px;line-height:5px;font-size:0;background:'+col+';border-radius:99px">&nbsp;</div><div style="font-size:12px;font-weight:'+(on?'700':'600')+';color:'+tc+';margin-top:6px;line-height:1.4">'+(done?'&#10003; ':'')+x[0]+'<br><span style="font-size:10.5px;font-weight:600;letter-spacing:.3px">'+x[1]+'</span></div></td>'}).join('')+'</tr></table></td></tr>'};
+var HOW=function(d){var co=d.co||{},ct=[co.phone?num(esc(co.phone)):'',co.email?num(esc(co.email)):''].filter(Boolean).join(' &nbsp;/&nbsp; ');
+ var st=[['حوّلوا المبلغ المستحق إلى الحساب البنكي الموضح أعلاه.','Transfer the amount due to the bank account shown above.'],['اذكروا مرجع الدفع المبين في خانة البيان أو الملاحظات.','Quote the payment reference in the transfer description.'],['أرسلوا إثبات التحويل'+(ct?' إلى: ':' إلى الجهة المصدرة.'),'Send the proof of transfer'+(ct?' to: ':' to the issuer.')]];
+ return SEC('خطوات السداد','How to pay')+'<tr><td style="padding:0 32px;font-family:'+FONT+'"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">'+st.map(function(x,i){return '<tr><td width="34" valign="top" style="padding:7px 0"><div style="width:26px;height:26px;border-radius:13px;background:'+NAVY+';color:'+GOLD+';font:700 13px/26px '+SERIF+';text-align:center">'+(i+1)+'</div></td><td valign="top" style="padding:6px 8px;font-size:13px;line-height:1.65;color:#334155"><div dir="rtl" style="text-align:right">'+x[0]+(i==2&&ct?' '+ct:'')+'</div><div dir="ltr" style="text-align:left;color:'+MUT+'">'+x[1]+(i==2&&ct?' '+ct:'')+'</div></td></tr>'}).join('')+'</table></td></tr>'};
+var SEAL=function(ar,en){return '<tr><td style="padding:14px 32px 0;font-family:'+FONT+'"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;border-collapse:separate"><tr><td width="52" align="center" style="padding:10px 0 10px 12px"><div style="width:34px;height:34px;border-radius:17px;background:#16a34a;color:#fff;font:700 19px/34px Arial;text-align:center">&#10003;</div></td><td style="padding:10px 14px;font-size:13px;line-height:1.6;color:#14532d"><div dir="rtl" style="text-align:right;font-weight:700">'+ar+'</div><div dir="ltr" style="text-align:left;color:#166534">'+en+'</div></td></tr></table></td></tr>'};
 var LEGAL=function(items,ref){items=items.filter(Boolean);return '<tr><td style="padding:18px 32px 0;font-family:'+FONT+'"><div style="border:1px solid '+LINE+';border-radius:10px;background:#fafbfd;padding:12px 14px"><div style="font-size:11px;font-weight:700;color:'+NAVY+';letter-spacing:.4px;margin-bottom:6px">LEGAL NOTES &nbsp;&middot;&nbsp; <span dir="rtl">ملاحظات قانونية</span></div>'+items.map(function(x,n){return '<div dir="rtl" style="text-align:right;font-size:11.5px;line-height:1.8;color:#334155">'+(n+1)+'. '+x[0]+'</div><div dir="ltr" style="text-align:left;font-size:10.5px;line-height:1.65;color:#64748b;margin-bottom:6px">'+(n+1)+'. '+x[1]+'</div>'}).join('')+(ref?'<div dir="ltr" style="margin-top:6px;border-top:1px dashed '+LINE+';padding-top:6px;font-size:10.5px;color:#64748b">Ref: '+esc(ref)+'</div>':'')+'</div></td></tr>'};
 var SIGN=function(d,dept){var co=d.co||{};return '<tr><td style="padding:24px 32px 6px;font-family:'+FONT+'"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="top" style="font-size:13.5px;line-height:1.8;color:#334155"><div style="color:'+MUT+'">Yours faithfully,</div><div style="font-weight:700;color:'+NAVY+';font-size:15px">'+esc(coName(d))+'</div><div style="color:'+MUT+';font-size:12.5px">'+dept[1]+'</div></td>'
  +'<td valign="top" align="right" dir="rtl" style="font-size:13.5px;line-height:1.8;color:#334155;text-align:right"><div style="color:'+MUT+'">وتفضلوا بقبول فائق الاحترام،</div><div style="font-weight:700;color:'+NAVY+';font-size:15px">'+esc(coName(d))+'</div><div style="color:'+MUT+';font-size:12.5px">'+dept[0]+'</div></td></tr></table>'
@@ -6451,6 +6462,7 @@ function reminder(d){
  var body=TITLE(tone,bAr,bEn,tAr,tEn)+BI(pA,pE)
   +HERO(['المبلغ المستحق','Amount due',grp(bal)+' <span style="font-size:15px;font-family:'+FONT+'">'+esc(cur)+'</span>'],['تاريخ الاستحقاق','Due date',dEn(i.due),chip],late||due0?'red':tone)
   +STRIP([['رقم العقد','Lease no.',num(esc(d.con.no))],['الوحدة','Unit',num(esc(u))],['العقار','Property',esc(bA||bE||'—')]])
+  +TRACK(d.stage,late)
   +SEC('كشف الحساب','Account statement')+STMT(rows);
  if(d.next&&d.next.length){body+=SEC('جدول الأقساط القادمة','Upcoming installments')+GRID([['القسط','Inst.'],['الاستحقاق','Due date'],['المبلغ','Amount'],['الحالة','Status']],d.next.map(function(x){var ov=x.status=='overdue';return [num(x.no),dEn(x.due),mny(x.bal,cur),ov?'<span style="color:#b91c1c;font-weight:700">متأخر · Overdue</span>':(x.no==i.no?'<span style="color:'+NAVY+'">هذا القسط · This</span>':'<span style="color:'+MUT+'">قادم · Upcoming</span>')]}),d.next.map(function(x){return x.no}).indexOf(i.no))}
  if(d.prog)body+=BAR(d.prog.paid,d.prog.total,cur);
@@ -6461,7 +6473,7 @@ function reminder(d){
   ['لأي اعتراض على بيانات هذا الإشعار يُرجى إبلاغنا كتابةً خلال سبعة (7) أيام من استلامه.','Any objection to the details of this notice should be notified to us in writing within seven (7) days of receipt.'],
   i.vat>0?['المبالغ المذكورة تتضمن ضريبة القيمة المضافة وفق التفصيل أعلاه، والرقم الضريبي للجهة المصدرة: '+esc(cT)+'.','The amounts include value added tax as itemised above. Issuer tax registration no.: '+esc(cT)+'.']:null,
   ['تُرسل الإشعارات إلى البريد الإلكتروني ورقم الجوال المسجلين لدى الجهة؛ ويقع على المستأجر إبلاغنا بأي تغيير فيهما.','Notices are sent to the e-mail address and mobile number on file; the tenant must inform us of any change.']];
- body+=BANK(d.bank)+LEGAL(LG,ref)+SIGN(d,['إدارة الحسابات — الذمم المدينة','Accounts Department — Receivables']);
+ body+=BANK(d.bank)+(d.bank&&(d.bank.name||d.bank.iban||d.bank.acc)?HOW(d):'')+LEGAL(LG,ref)+SIGN(d,['إدارة الحسابات — الذمم المدينة','Accounts Department — Receivables']);
  var sub='['+bEn+(d.stage<4?' '+d.stage+'/3':'')+'] Rent installment '+i.no+' — '+dEn(i.due)+' — '+money(bal,cur)+' — Unit '+u+' | '+bAr+' — القسط '+i.no+' — '+dAr(i.due);
  var html=SHELL(d,{pre:(late?'Overdue ':'Due ')+dEn(i.due)+' · '+money(bal,cur)+' · Lease '+d.con.no,docNo:d.con.no,date:d.asOf,asOf:d.asOf,body:body});
  var wa='*'+tAr+'* — '+bAr+'\n'+coName(d)+'\n\nالسيد/ة '+tn+' المحترم/ة،\nالقسط رقم '+i.no+ofA+' — عقد '+d.con.no+' — الوحدة '+u+'\n📅 الاستحقاق: '+dAr(i.due)+' ('+dayWord(d.days,'ar')+')\n• إجمالي القسط: '+money(tot,cur)+(i.paid>0?'\n• المسدد: '+money(i.paid,cur):'')+'\n• *الرصيد المستحق: '+money(bal,cur)+'*\n• إجمالي الرصيد على العقد: '+money(d.outstanding,cur)+'\n\nنرجو السداد في الموعد، وإن تم السداد يُرجى إرسال الإثبات.'
@@ -6487,13 +6499,14 @@ function receipt(d){
  var pE='Dear <b>'+esc(te)+'</b>,<br>Thank you for your rent payment for lease <b>'+esc(d.con&&d.con.no)+'</b> — Unit <b>'+esc(u)+'</b>'+(bE?' — '+esc(bE):'')+'. We confirm that the amount below has been received and recorded on your account. A PDF copy of the receipt is attached for your records.';
  var body=TITLE('green','تم الاستلام','Payment received','إيصال استلام دفعة إيجار','Rent payment receipt')+BI(pA,pE)
   +HERO(['المبلغ المستلم','Amount received',grp(k.amt)+' <span style="font-size:15px;font-family:'+FONT+'">'+esc(cur)+'</span>'],['رقم الإيصال','Receipt no.','<span dir="ltr">'+esc(no)+'</span>','<span style="font-size:12.5px;color:'+MUT+'">'+dEn(k.date)+'</span>'],'green')
+  +SEAL('تم تسجيل الدفعة في حسابكم بنجاح — رقم المرجع '+esc(no),'Payment recorded on your account — reference '+esc(no))
   +(d.wordsAr?'<tr><td style="padding:12px 32px 0;font-family:'+FONT+'"><div style="border:1px dashed '+GOLD+';background:#fffdf5;border-radius:12px;padding:12px 16px"><div dir="rtl" style="text-align:right;font-size:14px;font-weight:700;color:'+NAVY+'">'+esc(d.wordsAr)+'</div><div dir="ltr" style="text-align:left;font-size:12.5px;color:#475569;margin-top:4px">'+esc(d.wordsEn||'')+'</div></div></td></tr>':'')
   +STRIP([['رقم العقد','Lease no.',num(esc(d.con&&d.con.no))],['الوحدة','Unit',num(esc(u))],['العقار','Property',esc(bA||bE||'—')]])
   +SEC('تفاصيل الدفعة','Payment details')+STMT(det.filter(function(r){return r[0]!='Amount in words'}))
   +SEC('الأقساط المسددة','Installments settled')+GRID([['القسط','Inst.'],['الاستحقاق','Due'],['قيمة القسط','Installment'],['المسدد الآن','Paid now'],['المتبقي','Remaining']],inst.map(function(r){return [num(r.no),dEn(r.due),mny(r.tot,cur),mny(r.paid,cur,0,'#166534'),r.rem<0.0005?'<span style="color:#166534;font-weight:700">مسدد · Paid</span>':mny(r.rem,cur)]}))
   +(vt>0?SEC('تفصيل ضريبة القيمة المضافة','VAT breakdown')+STMT([['Amount before VAT',mny(net,cur),'المبلغ قبل الضريبة',0],['VAT',mny(vt,cur),'ضريبة القيمة المضافة',0],['Total incl. VAT',mny(k.amt,cur),'الإجمالي شامل الضريبة',1],['Issuer tax no.',esc((d.co&&d.co.tax)||'—'),'الرقم الضريبي للجهة',0]]):'')+SEC('ملخص الحساب','Account summary')+STMT(sum)+(d.prog?BAR(d.prog.paid,d.prog.total,cur):'')
   +(k.notes?'<tr><td style="padding:14px 32px 0;font-family:'+FONT+'"><div style="background:'+SOFT+';border:1px solid '+LINE+';border-radius:10px;padding:10px 14px;font-size:13px;color:#334155"><b>ملاحظات · Notes:</b> '+esc(k.notes)+'</div></td></tr>':'')
-  +LEGAL(RL,'RCP-'+String(no))+SIGN(d,['إدارة الحسابات — الذمم المدينة','Accounts Department — Receivables']);
+  +LEGAL(RL,String(no))+SIGN(d,['إدارة الحسابات — الذمم المدينة','Accounts Department — Receivables']);
  var html=SHELL(d,{pre:'Receipt '+no+' · '+money(k.amt,cur)+' received · Unit '+u,docNo:no,date:k.date,asOf:k.date,body:body});
  /* A4 official receipt for the PDF attachment (simple table layout: converts cleanly) */
  var P=function(ar,en,v){return '<tr><td width="26%" style="padding:9px 10px;border:1px solid #d5dde8;background:#f4f7fb;font-size:12px;color:#475569">'+en+'</td><td style="padding:9px 12px;border:1px solid #d5dde8;font-size:13.5px;font-weight:700;text-align:center">'+v+'</td><td width="26%" dir="rtl" style="padding:9px 10px;border:1px solid #d5dde8;background:#f4f7fb;font-size:12.5px;color:#475569;text-align:right">'+ar+'</td></tr>'};
@@ -7144,5 +7157,56 @@ try{Object.assign(ICO,{xfr:'🔁',fax:'🏗️',ppd:'📆',prv:'🛡️'});Objec
 try{['xfr','fax','ppd','prv'].forEach(k=>{if(GRP[3][2].indexOf(k)<0)GRP[3][2].push(k)})}catch(e){}
 window.__FAx={faPlan,aging};
 })();
+</script>
+<script>
+/* compact QR encoder: byte mode, ECC level M, versions 1-10 -> SVG */
+(function(){
+var ECC=[10,16,26,18,24,16,18,22,22,26],NB=[1,1,1,2,2,4,4,4,5,5];
+function rawMods(v){var r=(16*v+128)*v+64;if(v>=2){var a=Math.floor(v/7)+2;r-=(25*a-10)*a-55;if(v>=7)r-=36}return r}
+var EXP=[],LOG=[];(function(){var x=1;for(var i=0;i<255;i++){EXP[i]=x;LOG[x]=i;x<<=1;if(x&256)x^=0x11d}for(i=255;i<512;i++)EXP[i]=EXP[i-255]})();
+function mul(a,b){return a&&b?EXP[LOG[a]+LOG[b]]:0}
+function rsGen(d){var r=[1];for(var i=0;i<d;i++){var n=[];for(var j=0;j<=r.length;j++)n[j]=(j<r.length?r[j]:0)^(j>0?mul(r[j-1],EXP[i]):0);r=n}return r}
+function rsRem(data,gen){var d=gen.length-1,r=[];for(var i=0;i<d;i++)r.push(0);data.forEach(function(b){var f=b^r.shift();r.push(0);for(var i=0;i<d;i++)r[i]^=mul(gen[i+1],f)});return r}
+function utf8(s){return Array.prototype.slice.call(unescape(encodeURIComponent(s))).map(function(c){return c.charCodeAt(0)})}
+function build(text){
+ var bytes=utf8(text),v,cap;
+ for(v=1;v<=10;v++){var tot=Math.floor(rawMods(v)/8),dc=tot-ECC[v-1]*NB[v-1];if(bytes.length+2+(v>9?1:0)<=dc){cap=dc;break}}
+ if(!cap)return null;
+ var bits=[];function put(val,n){for(var i=n-1;i>=0;i--)bits.push((val>>>i)&1)}
+ put(4,4);put(bytes.length,v>9?16:8);bytes.forEach(function(b){put(b,8)});
+ put(0,Math.min(4,cap*8-bits.length));while(bits.length%8)bits.push(0);
+ for(var pad=0xEC;bits.length<cap*8;pad^=0xEC^0x11)put(pad,8);
+ var cw=[];for(var i=0;i<bits.length;i+=8){var x=0;for(var j=0;j<8;j++)x=x*2+bits[i+j];cw.push(x)}
+ var nb=NB[v-1],ec=ECC[v-1],tot=Math.floor(rawMods(v)/8),sb=Math.floor(tot/nb),nl=nb-tot%nb,gen=rsGen(ec),blocks=[],k=0;
+ for(i=0;i<nb;i++){var dl=sb-ec+(i<nl?0:1),d=cw.slice(k,k+dl);k+=dl;blocks.push({d:d,e:rsRem(d,gen)})}
+ var all=[];for(i=0;i<sb-ec+1;i++)blocks.forEach(function(b){if(i<b.d.length)all.push(b.d[i])});
+ for(i=0;i<ec;i++)blocks.forEach(function(b){all.push(b.e[i])});
+ var n=v*4+17,M=[],F=[];for(i=0;i<n;i++){M.push(new Array(n).fill(0));F.push(new Array(n).fill(0))}
+ function set(x,y,d){if(x>=0&&y>=0&&x<n&&y<n){M[y][x]=d?1:0;F[y][x]=1}}
+ function finder(cx,cy){for(var dy=-4;dy<=4;dy++)for(var dx=-4;dx<=4;dx++){var d=Math.max(Math.abs(dx),Math.abs(dy));set(cx+dx,cy+dy,d!=2&&d!=4)}}
+ for(i=0;i<n;i++){set(6,i,i%2==0);set(i,6,i%2==0)}
+ finder(3,3);finder(n-4,3);finder(3,n-4);
+ if(v>=2){var na=Math.floor(v/7)+2,st=v==32?26:Math.ceil((v*4+4)/(na*2-2))*2,pos=[6];for(i=na-2;i>=0;i--)pos.splice(1,0,n-7-i*st);
+  pos=[6];for(i=1;i<na;i++)pos.push(n-7-(na-1-i)*st);
+  pos.forEach(function(px,a){pos.forEach(function(py,b){if((a==0&&b==0)||(a==0&&b==na-1)||(a==na-1&&b==0))return;for(var dy=-2;dy<=2;dy++)for(var dx=-2;dx<=2;dx++)set(px+dx,py+dy,Math.max(Math.abs(dx),Math.abs(dy))!=1)})})}
+ function fmt(mask){var d=(0<<3)|mask,r=d;for(var i=0;i<10;i++)r=(r<<1)^((r>>>9)*0x537);var bs=((d<<10)|r)^0x5412;
+  for(i=0;i<=5;i++)set(8,i,(bs>>>i)&1);set(8,7,(bs>>>6)&1);set(8,8,(bs>>>7)&1);set(7,8,(bs>>>8)&1);for(i=9;i<15;i++)set(14-i,8,(bs>>>i)&1);
+  for(i=0;i<8;i++)set(n-1-i,8,(bs>>>i)&1);for(i=8;i<15;i++)set(8,n-15+i,(bs>>>i)&1);set(8,n-8,1)}
+ /* ECC level M format bits = 0 (L=1,M=0,Q=3,H=2) */
+ fmt(0);
+ if(v>=7){var r2=v;for(i=0;i<12;i++)r2=(r2<<1)^((r2>>>11)*0x1f25);var vb=(v<<12)|r2;for(i=0;i<18;i++){var bt=(vb>>>i)&1,a=n-11+i%3,b=Math.floor(i/3);set(a,b,bt);set(b,a,bt)}}
+ var data=[];all.forEach(function(b){for(var i=7;i>=0;i--)data.push((b>>>i)&1)});
+ var base=M.map(function(r){return r.slice()});
+ function place(mask){var idx=0,x,y,up=true;for(var right=n-1;right>=1;right-=2){if(right==6)right=5;for(var vert=0;vert<n;vert++){for(var j=0;j<2;j++){x=right-j;y=up?n-1-vert:vert;if(!F[y][x]){var bit=idx<data.length?data[idx]:0;idx++;var m=[(x+y)%2==0,y%2==0,x%3==0,(x+y)%3==0,(Math.floor(x/3)+Math.floor(y/2))%2==0,x*y%2+x*y%3==0,(x*y%2+x*y%3)%2==0,((x+y)%2+x*y%3)%2==0][mask];M[y][x]=bit^(m?1:0)}}}up=!up}}
+ function pen(){var p=0,x,y,run,c;for(y=0;y<n;y++){run=1;for(x=1;x<n;x++){if(M[y][x]==M[y][x-1]){run++;if(run==5)p+=3;else if(run>5)p++}else run=1}}
+  for(x=0;x<n;x++){run=1;for(y=1;y<n;y++){if(M[y][x]==M[y-1][x]){run++;if(run==5)p+=3;else if(run>5)p++}else run=1}}
+  for(y=0;y<n-1;y++)for(x=0;x<n-1;x++){c=M[y][x];if(c==M[y][x+1]&&c==M[y+1][x]&&c==M[y+1][x+1])p+=3}
+  var dk=0;for(y=0;y<n;y++)for(x=0;x<n;x++)dk+=M[y][x];p+=Math.floor(Math.abs(dk*20-n*n*10)/(n*n))*10;return p}
+ var best=0,bp=1e9;for(var mk=0;mk<8;mk++){for(var yy=0;yy<n;yy++)for(var xx=0;xx<n;xx++)if(!F[yy][xx])M[yy][xx]=0;place(mk);fmt(mk);var pp=pen();if(pp<bp){bp=pp;best=mk}}
+ for(yy=0;yy<n;yy++)for(xx=0;xx<n;xx++)if(!F[yy][xx])M[yy][xx]=0;place(best);fmt(best);return M}
+window.__qr=function(text,px,col){var M=build(String(text));if(!M)return'';var n=M.length,q=3,s=n+q*2,d='';for(var y=0;y<n;y++){var x=0;while(x<n){if(M[y][x]){var x0=x;while(x<n&&M[y][x])x++;d+='M'+(x0+q)+' '+(y+q)+'h'+(x-x0)+'v1h-'+(x-x0)+'z'}else x++}}
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="'+(px||96)+'" height="'+(px||96)+'" viewBox="0 0 '+s+' '+s+'" shape-rendering="crispEdges"><rect width="'+s+'" height="'+s+'" fill="#fff"/><path d="'+d+'" fill="'+(col||'#0b1634')+'"/></svg>'};
+})();
+
 </script>
 </body></html>
